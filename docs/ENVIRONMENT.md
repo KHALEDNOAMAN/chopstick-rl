@@ -1,0 +1,138 @@
+# Environment contract
+
+The environment is specified here in Phase 1 and implemented in Phase 5. Every
+algorithm uses this exact contract; differences in action granularity are
+documented in [RL_ALGORITHMS.md](RL_ALGORITHMS.md#2-action-space-differences).
+
+## Gymnasium-style API
+
+```python
+class ChopstickEnv(gym.Env):
+    observation_space: spaces.Box      # normalized float32 vector
+    action_space: spaces.Box | spaces.Discrete
+    def reset(self, *, seed=None, options=None) -> tuple[Obs, dict]
+    def step(self, action) -> tuple[Obs, float, bool, bool, dict]
+```
+
+`reset(seed=...)` must produce reproducible initial conditions in both Python
+and Unity. `info` contains diagnostics and the reward breakdown; it is required,
+not optional, because the comparison plots read from it.
+
+## Observation space
+
+All values are normalized to roughly $[-1,1]$; scale constants live in a YAML
+config and are shared by every algorithm. The vector order is fixed.
+
+| # | Observation | Description | Normalization |
+|---|---|---|---|
+| 0-2 | Rocket position | Position relative to tower, $(x,y,z)$ | divide by configured position scale |
+| 3-5 | Linear velocity | $(v_x,v_y,v_z)$ | divide by velocity scale |
+| 6-9 | Orientation | Quaternion $(x,y,z,w)$, normalized | unit norm |
+| 10-12 | Angular velocity | $(\omega_x,\omega_y,\omega_z)$ | divide by angular scale |
+| 13 | Fuel remaining | $m_p / m_{p,0}$ | $[0,1]$ |
+| 14-16 | Target position | Catching region $(x,y,z)$ | divide by position scale |
+| 17-19 | Relative position | $p_{\text{rocket}} - p_{\text{target}}$ | divide by position scale |
+| 20-22 | Relative velocity | $v_{\text{rocket}} - v_{\text{target}}$ | divide by velocity scale |
+| 23-26 | Target orientation | Desired quaternion | unit norm |
+| 27-29 | Arm state | Arm angles / open-closed state | divide by configured limits |
+| 30-32 | Wind | Wind vector | divide by max wind speed |
+
+Any change to this ordering is a breaking change and requires a version bump in
+`info["observation_version"]`.
+
+## Action space
+
+Continuous (`spaces.Box`, shape `(6,)`):
+
+| Index | Control | Range |
+|---|---|---|
+| 0 | Main engine throttle | $[0,1]$ |
+| 1 | Gimbal X | $[-1,1]$ |
+| 2 | Gimbal Z | $[-1,1]$ |
+| 3 | RCS pitch | $[-1,1]$ |
+| 4 | RCS yaw | $[-1,1]$ |
+| 5 | RCS roll | $[-1,1]$ |
+
+Discrete algorithms use the 729-action quantized grid defined in
+[RL_ALGORITHMS.md](RL_ALGORITHMS.md#2-action-space-differences). Unity receives
+the six physical control values in both cases.
+
+Keyboard manual control maps directly onto the same six controls so that a human
+can test episodes and perform a catch without any RL agent.
+
+## Reward function (design, to be implemented in Phase 5)
+
+Let $d_t=\lVert \mathbf p_t-\mathbf p_{\text{target}}\rVert$,
+$\mathbf p_t^{xy}$ the horizontal position, $\theta_t$ the angle between the
+booster's up-axis and the target up-axis, and $\Delta f_t$ the fuel consumed
+this step. The per-step reward is:
+
+$$
+\begin{aligned}
+r_t = {} & w_p (d_{t-1}-d_t) \\
+        &- w_h \frac{\lVert \mathbf p_t^{xy}-\mathbf p_{\text{target}}^{xy}\rVert}{s_p}
+        - w_o \bigl(1-\cos\theta_t\bigr)
+        - w_v \frac{\lVert \mathbf v_t-\mathbf v_{\text{target}}\rVert}{s_v} \\
+        &- w_\omega \frac{\lVert \boldsymbol\omega_t\rVert}{s_\omega}
+        - w_f \Delta f_t
+        - w_{\text{time}}
+\end{aligned}
+$$
+
+Terminal contributions:
+
+| Event | Reward |
+|---|---|
+| Valid catch (all conditions met) | $+R_{\text{catch}}$ (large) |
+| Crash / excessive impact speed | $-P_{\text{crash}}$ |
+| Unsafe tower contact (not a valid catch) | $-P_{\text{unsafe}}$ |
+| Out of bounds / missed tower | $-P_{\text{miss}}$ |
+| Episode timeout without catch | $-P_{\text{timeout}}$ |
+
+**Avoiding degenerate policies.**
+
+- The catch reward is only granted by `CatchValidator`, never by proximity.
+- A constant negative time penalty removes the incentive to hover indefinitely.
+- The progress term is potential-based ($d_{t-1}-d_t$), so hovering yields zero
+  progress and still pays the time penalty.
+- If a proximity bonus is added, it must be gated on continued descent and
+  documented here before enabling.
+
+All weights are YAML-configurable and logged per run. The initial weights are
+starting points for tuning, not claims of optimality.
+
+## Termination and truncation
+
+`terminated=True` on: valid catch, crash, unsafe contact, out-of-bounds,
+or loss of control beyond a configurable threshold.
+`truncated=True` when `max_episode_steps` is reached.
+
+`info` includes `catch_success`, `position_error`, `relative_velocity`,
+`orientation_error`, `fuel_used`, `termination_reason`, and the reward breakdown.
+
+## Episode statistics
+
+Every episode is recorded with: seed, steps, return, success flag, component
+rewards, fuel used, final position/velocity/orientation errors, and step counter
+type. These feed directly into the comparison framework.
+
+## Scenes
+
+| Scene | Purpose | Properties |
+|---|---|---|
+| `Training.unity` | Fast, headless-friendly data collection | minimal rendering, fixed physics timestep, optional parallel workers, automated resets |
+| `Visualization.unity` | Demonstration | full models, plumes, animated arms, multiple cameras, live telemetry overlay |
+
+Both scenes reference the **same** C# physics and catching components; only
+presentation differs. Training does not depend on the visualization scene.
+
+## Integration tests (Phase 5)
+
+1. Reset returns the documented observation shape and finite values.
+2. A zero action produces the documented gravity response.
+3. Full throttle produces upward acceleration consistent with PHYSICS.md.
+4. `step()` round-trips all six controls and reports them in `info`.
+5. Reward components sum to the returned scalar reward.
+6. Success is only possible through the catch validator; touching the tower
+   elsewhere never yields `catch_success=True`.
+7. A seeded reset reproduces the same initial observation and wind.

@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.python-version.local
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# uv
+uv.lock.bak
+
+# Experiment outputs
+experiments/results/**
+!experiments/results/.gitkeep
+python/configs/runs/
+runs/
+*.onnx
+
+# Unity
+unity/Chopstick/Library/
+unity/Chopstick/Temp/
+unity/Chopstick/Obj/
+unity/Chopstick/Logs/
+unity/Chopstick/UserSettings/
+unity/Chopstick/Build/
+unity/Chopstick/Builds/
+unity/Chopstick/.vs/
+unity/Chopstick/*.csproj
+unity/Chopstick/*.sln
+*.meta.bak
+
+# Blender
+*.blend1
+blender/**/render/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

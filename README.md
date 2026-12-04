@@ -1,0 +1,123 @@
+# CHOPSTICK
+
+**Teaching rockets how to come home.**
+
+CHOPSTICK is a research project that simulates a SpaceX Super Heavy-class booster
+returning to a Mechazilla-style launch tower, and uses that single shared
+environment to implement, train, evaluate and compare seven reinforcement
+learning algorithms.
+
+> **Status: Phase 1 complete (foundation only).** No 3D assets, physics, or RL
+> algorithms have been implemented yet. See [Project status](#project-status).
+
+## Goals
+
+- A detailed 3D booster and catch tower, modelled in Blender and rendered in Unity 6.
+- A physically simulated, configurable rocket dynamics model in C# / Unity PhysX.
+- A Gymnasium-style Python environment with a documented observation, action and
+  reward contract, shared by every algorithm.
+- **Independent PyTorch implementations** of DQN, REINFORCE, GRPO, TRPO, PPO,
+  PETS and AlphaZero-inspired MCTS — not wrappers around Stable-Baselines3,
+  CleanRL or the ML-Agents trainers.
+- Reproducible, multi-seed experiments with a PID baseline and honest accounting
+  of real environment steps versus model/search steps.
+
+## Repository layout
+
+```
+chopstick-rl/
+├── unity/Chopstick/          Unity 6 project skeleton (Assets/, Packages/, ProjectSettings/)
+├── blender/                  Blender source files: rocket/, tower/, environment/
+├── python/
+│   ├── chopstick_rl/         Python package
+│   │   ├── environment/      Gymnasium env + Unity bridge          (Phase 5)
+│   │   ├── algorithms/       dqn, reinforce, grpo, trpo, ppo, pets, alphazero (Phase 6)
+│   │   ├── networks/         shared PyTorch modules                (Phase 6)
+│   │   ├── training/         common train CLI                      (Phase 6)
+│   │   ├── evaluation/       comparison and metrics                (Phase 7)
+│   │   ├── utilities/        seeding, config, logging
+│   │   └── visualization/    TensorBoard / Matplotlib reporting    (Phase 7)
+│   ├── configs/              YAML hyperparameters
+│   └── tests/                unit + Unity communication integration tests
+├── experiments/              configurations/ and results/
+├── docs/                     ARCHITECTURE, PHYSICS, RL_ALGORITHMS, ENVIRONMENT, EXPERIMENTS
+├── scripts/                  developer utilities
+└── pyproject.toml (in python/)
+```
+
+## Prerequisites
+
+| Tool | Required version | Notes |
+|---|---|---|
+| Unity Editor | 6000.3.29f1 (Unity 6.3 LTS) targeted | **Not installed** in this session; install via Unity Hub |
+| Blender | 4.x or newer recommended | **Not installed**; needed from Phase 2 |
+| Python | 3.10.12 (project-local, managed by uv) | System Python is left untouched |
+| uv | >= 0.4 | Already installed in this session |
+
+ML-Agents 4.x officially supports Python 3.10.1-3.10.12. We provision Python
+3.10.12 through uv rather than changing the system interpreter. The Python
+bridge does **not** depend on `mlagents-envs`, because that package pins
+`numpy<1.24` and conflicts with the PyTorch 2.8 / numpy 2.x algorithm stack.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#unity--python-bridge).
+
+## Quick start
+
+PowerShell (current session):
+
+```powershell
+# Install uv once (user site, does not change the system interpreter)
+python -m pip install --user uv
+
+# Provision the project interpreter and install locked dependencies
+& "$env:APPDATA\Python\Python313\Scripts\uv.exe" python install 3.10.12
+& "$env:APPDATA\Python\Python313\Scripts\uv.exe" sync --project python
+
+# Verify the foundation
+& python\.venv\Scripts\python.exe scripts\verify_setup.py
+& python\.venv\Scripts\python.exe -m pytest python\tests -q
+```
+
+Fish shell (Fedora / Linux equivalent):
+
+```fish
+uv python install 3.10.12
+uv sync --project python
+python/.venv/bin/python scripts/verify_setup.py
+python/.venv/bin/python -m pytest python/tests -q
+```
+
+Planned training CLI (implemented in Phase 6, shown here as the target contract):
+
+```bash
+python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
+```
+
+## Project status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundation, tooling, docs | **Complete** |
+| 2 | Blender rocket / tower / environment models | Not started |
+| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | Not started |
+| 4 | Catching arms, hardpoints, catch validation | Not started |
+| 5 | Python environment + Unity bridge | Not started |
+| 6 | Seven independent RL algorithms | Not started |
+| 7 | Experiments, comparison, visualization | Not started |
+
+Nothing in `algorithms/` is implemented yet; the directories exist only as
+reserved module boundaries. No assets or training results have been fabricated.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Physics model and assumptions](docs/PHYSICS.md)
+- [RL algorithms: mathematical foundations](docs/RL_ALGORITHMS.md)
+- [Environment contract](docs/ENVIRONMENT.md)
+- [Experiments and comparison methodology](docs/EXPERIMENTS.md)
+
+## Development rules
+
+We keep physics and RL independent, pin hyperparameters in YAML, use type hints,
+test what exists, and never present unverified results as working. Physics is an
+approximation inspired by a Super Heavy-class booster, **not** a reproduction of
+SpaceX's proprietary flight model.
