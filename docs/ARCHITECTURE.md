@@ -106,6 +106,11 @@ Sample-efficiency plots always label which counter they use. See
 Implemented in Phase 1: directory structure, dependency lock, config skeleton,
 verification script, documentation, package metadata.
 
+Implemented in Phase 2: procedural Blender sources and generated FBX/PNG assets
+(see [ASSETS.md](ASSETS.md)), plus Unity Editor scripts that create materials and
+assemble both scenes. The Unity scripts are written but not compiled here because
+the Editor is not installed.
+
 Reserved (empty module boundaries, explicitly not implementations): all files
 under `algorithms/`, `environment/`, `networks/`, `training/`, `evaluation/` and
 `visualization/`, plus Unity scripts and Blender files.

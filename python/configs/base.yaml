@@ -22,7 +22,8 @@ environment:
 physics:
   gravity: -9.81
   initial_altitude: 500.0
-  target_height: 20.0
+  target_height: 74.0
+  target_x: 18.0
   max_thrust_to_weight: 2.0
   dry_mass: 25000.0
   propellant_mass: 350000.0

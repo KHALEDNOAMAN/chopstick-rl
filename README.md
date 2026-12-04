@@ -7,8 +7,11 @@ returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
 learning algorithms.
 
-> **Status: Phase 1 complete (foundation only).** No 3D assets, physics, or RL
-> algorithms have been implemented yet. See [Project status](#project-status).
+> **Status: Phase 2 complete (modelling pipeline).** Procedural Blender sources,
+> generated FBX models/textures and Unity import scripts exist. Physics, catch
+> mechanics and all RL algorithms are still unimplemented. The Unity Editor is
+> not installed here, so the C# scripts and scenes are unverified in Unity.
+> See [Project status](#project-status).
 
 ## Goals
 
@@ -86,6 +89,22 @@ python/.venv/bin/python scripts/verify_setup.py
 python/.venv/bin/python -m pytest python/tests -q
 ```
 
+Rebuild and verify the Phase 2 assets:
+
+```powershell
+& python\.venv\Scripts\python.exe scripts\build_assets.py `
+  --blender "$env:TEMP\chopstick-tools\blender-4.5.17-windows-x64\blender.exe"
+& python\.venv\Scripts\python.exe scripts\verify_assets.py
+```
+
+```fish
+python/.venv/bin/python scripts/build_assets.py --blender /path/to/blender
+python/.venv/bin/python scripts/verify_assets.py
+```
+
+In Unity 6, open `unity/Chopstick`, then run **Chopstick > 1. Setup Materials**
+and **Chopstick > 2. Build Training Scene / Build Visualization Scene**.
+
 Planned training CLI (implemented in Phase 6, shown here as the target contract):
 
 ```bash
@@ -97,7 +116,7 @@ python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation, tooling, docs | **Complete** |
-| 2 | Blender rocket / tower / environment models | Not started |
+| 2 | Blender rocket / tower / environment models | **Complete** (Unity import unverified) |
 | 3 | Rigid-body physics, engine, gimbal, RCS, manual control | Not started |
 | 4 | Catching arms, hardpoints, catch validation | Not started |
 | 5 | Python environment + Unity bridge | Not started |
@@ -110,6 +129,7 @@ reserved module boundaries. No assets or training results have been fabricated.
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [3D assets and modelling pipeline](docs/ASSETS.md)
 - [Physics model and assumptions](docs/PHYSICS.md)
 - [RL algorithms: mathematical foundations](docs/RL_ALGORITHMS.md)
 - [Environment contract](docs/ENVIRONMENT.md)

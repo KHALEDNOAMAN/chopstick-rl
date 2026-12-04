@@ -51,10 +51,6 @@ default-groups = ["dev"]
 testpaths = ["tests"]
 addopts = "-ra"
 
-[tool.ruff]
-line-length = 100
-target-version = "py310"
-
 [tool.mypy]
 python_version = "3.10"
 warn_unused_configs = true

@@ -1,0 +1,105 @@
+# 3D assets and modelling pipeline (Phase 2)
+
+## Provenance and licensing
+
+All geometry, textures and the skybox are **generated procedurally from source
+code in this repository** (seeded NumPy noise and parametric Blender Python).
+No third-party models, textures or HDRIs were downloaded, so there are no
+external asset licences to manage. Blender 4.5 LTS is used as a tool under the
+GNU GPL; the generated assets are project outputs.
+
+## Source files
+
+| Source | Output |
+|---|---|
+| `blender/common.py` | Shared geometry, material and FBX helpers |
+| `blender/rocket/build_rocket.py` | `blender/rocket/super_heavy.blend`, `Assets/Models/Rocket/SuperHeavy.fbx` |
+| `blender/tower/build_tower.py` | `blender/tower/mechazilla.blend`, `Assets/Models/Mechazilla/Mechazilla.fbx` |
+| `blender/environment/build_environment.py` | `blender/environment/launch_site.blend`, `Assets/Models/Environment/LaunchSite.fbx` |
+| `blender/textures/generate_textures.py` | 8 PNGs in `Assets/Textures/` |
+
+`blender/verify_fbx.py` re-imports each FBX to confirm named parts survived
+export. Unity Editor scripts in `Assets/Scripts/Editor/` create materials and
+assemble both scenes from the FBX files.
+
+## Rebuild commands
+
+```powershell
+# From the repository root, with the Phase 1 environment active
+python\.venv\Scripts\python.exe scripts\build_assets.py `
+  --blender "$env:TEMP\chopstick-tools\blender-4.5.17-windows-x64\blender.exe"
+```
+
+On Fedora/fish, pass the path to your Blender binary instead. The script also
+finds Blender via `CHOPSTICK_BLENDER` or `PATH`.
+
+Verification alone:
+
+```bash
+python/.venv/bin/python scripts/verify_assets.py
+```
+
+## Model specifications
+
+All dimensions are metres; Blender is Z-up and FBX is exported with
+`axis_forward='-Z'`, `axis_up='Y'` for Unity (Y-up).
+
+### Booster (`SuperHeavy.fbx`, 189 objects)
+
+- 9 m diameter, ~70 m tall stainless-steel barrel with 20 ring seams and
+  24 longitudinal stringers.
+- 33 individual engine bells (3 centre + 10 inner ring + 20 outer ring) with
+  gimbal rings.
+- Four lattice grid fins with hinges, each with frame rails and cell bars.
+- Two catch pins with flanges at local height 66 m, plus RCS thruster pods.
+- Named moving parts: `Rocket_GridFin_0..3`, `Rocket_CatchPin_PosY`,
+  `Rocket_CatchPin_NegY`, `Rocket_Engine_00..32`.
+
+### Mechazilla tower (`Mechazilla.fbx`, 251 objects)
+
+- 146 m tower: four columns, horizontal rings at 12 m spacing, X-bracing,
+  five service decks, crown and external elevator shaft.
+- Two functional catch arms parented to pivot empties
+  `ChopstickArm_PosY_Pivot` / `ChopstickArm_NegY_Pivot` at 74 m.
+- Arm tips have C-shaped horns and dark contact pads. Unity rotates the pivot
+  empties to open/close the arms in Phase 4.
+- Arm geometry extends 18 m from each pivot toward the booster at x = 18 m.
+
+### Launch site (`LaunchSite.fbx`, 53 objects)
+
+- 900 m ground plane, octagonal launch pad, flame trench, bollards.
+- Winch building, water tower, pipe runs, and 24 target markers.
+
+### Textures
+
+1024² steel albedo/normal/roughness, 512² engine metal albedo, 1024² concrete
+albedo/normal/roughness, and a 2048×1024 equirectangular sky with procedural
+clouds. All textures are seeded and deterministic.
+
+## Unity setup steps (requires Unity 6000.3.29f1)
+
+1. Open `unity/Chopstick` in Unity Hub (**Add > Add project from disk**).
+2. Let Unity import the FBX and PNG files.
+3. Menu **Chopstick > 1. Setup Materials** — configures importers and creates
+   materials under `Assets/Materials/`.
+4. Menu **Chopstick > 2. Build Training Scene** and **Build Visualization Scene**.
+5. Verify in the Inspector that the rocket is ~70 m tall and the catch arms sit
+   at 74 m. If FBX unit conversion scaled the model, set the ModelImporter scale
+   factor to 1 and rebuild the scenes.
+
+## Verification performed in Phase 2
+
+- All three Blender scripts ran headlessly and exported FBX files.
+- `scripts/verify_assets.py` re-imported each FBX and confirmed 189/251/53
+  objects and the required named parts, and opened all eight PNGs with correct
+  dimensions.
+- Two NumPy broadcasting bugs in the texture generator were found and fixed
+  during verification.
+
+## Not yet done
+
+- Unity Editor is not installed here, so C# editor scripts were **not compiled**
+  and the scenes were **not opened or rendered**. This must be verified in Unity.
+- Engine plume particles, exhaust ignition animation, clouds as geometry and
+  live telemetry overlay are visualization work for Phase 4/7.
+- Catch-arm animation and physics components arrive in Phases 3-4.
