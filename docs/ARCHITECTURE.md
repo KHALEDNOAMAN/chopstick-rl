@@ -108,8 +108,11 @@ verification script, documentation, package metadata.
 
 Implemented in Phase 2: procedural Blender sources and generated FBX/PNG assets
 (see [ASSETS.md](ASSETS.md)), plus Unity Editor scripts that create materials and
-assemble both scenes. The Unity scripts are written but not compiled here because
-the Editor is not installed.
+assemble both scenes.
+
+Implemented in Phase 3: configurable C# rigid-body dynamics, engine/gimbal/RCS,
+fuel and wind, a manual keyboard controller, and a Python reference model used
+for executable equation tests. All C# remains uncompiled here (no Editor).
 
 Reserved (empty module boundaries, explicitly not implementations): all files
 under `algorithms/`, `environment/`, `networks/`, `training/`, `evaluation/` and

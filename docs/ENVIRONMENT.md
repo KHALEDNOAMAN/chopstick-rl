@@ -58,7 +58,10 @@ Discrete algorithms use the 729-action quantized grid defined in
 the six physical control values in both cases.
 
 Keyboard manual control maps directly onto the same six controls so that a human
-can test episodes and perform a catch without any RL agent.
+can test episodes and perform a catch without any RL agent. Phase 3 mapping:
+W/S throttle, A/D gimbal X, Q/E gimbal Z, I/K RCS pitch, J/L RCS yaw,
+U/O RCS roll. `ChopstickSimulation` attaches this controller by default; the
+Phase 5 bridge will replace it through `SetControlSource(IControlSource)`.
 
 ## Reward function (design, to be implemented in Phase 5)
 

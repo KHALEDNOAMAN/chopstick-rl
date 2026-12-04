@@ -7,11 +7,11 @@ returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
 learning algorithms.
 
-> **Status: Phase 2 complete (modelling pipeline).** Procedural Blender sources,
-> generated FBX models/textures and Unity import scripts exist. Physics, catch
-> mechanics and all RL algorithms are still unimplemented. The Unity Editor is
-> not installed here, so the C# scripts and scenes are unverified in Unity.
-> See [Project status](#project-status).
+> **Status: Phase 3 implemented (physics and control).** C# rigid-body dynamics,
+> engine/gimbal/RCS, fuel, wind and keyboard control exist, plus a Python
+> reference model with passing tests. Catch mechanics and RL algorithms are still
+> unimplemented. The Unity Editor is not installed here, so C# scripts and scenes
+> are unverified in Unity. See [Project status](#project-status).
 
 ## Goals
 
@@ -78,6 +78,7 @@ python -m pip install --user uv
 # Verify the foundation
 & python\.venv\Scripts\python.exe scripts\verify_setup.py
 & python\.venv\Scripts\python.exe -m pytest python\tests -q
+& python\.venv\Scripts\python.exe scripts\check_csharp_syntax.py
 ```
 
 Fish shell (Fedora / Linux equivalent):
@@ -117,7 +118,7 @@ python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 |---|---|---|
 | 1 | Foundation, tooling, docs | **Complete** |
 | 2 | Blender rocket / tower / environment models | **Complete** (Unity import unverified) |
-| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | Not started |
+| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (Unity verification pending) |
 | 4 | Catching arms, hardpoints, catch validation | Not started |
 | 5 | Python environment + Unity bridge | Not started |
 | 6 | Seven independent RL algorithms | Not started |

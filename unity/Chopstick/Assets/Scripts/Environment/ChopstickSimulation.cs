@@ -1,0 +1,116 @@
+// Runtime bootstrap that attaches the physics components to the imported model,
+// owns the wind field and routes the active control source into the rocket.
+// The RL bridge (Phase 5) replaces the control source via SetControlSource().
+
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Chopstick.Control;
+using Chopstick.Physics;
+
+namespace Chopstick.Environment
+{
+    [DefaultExecutionOrder(-300)]
+    public class ChopstickSimulation : MonoBehaviour
+    {
+        public RocketPhysicsConfig config;
+
+        private RocketPhysics rocket;
+        private WindEnvironment wind;
+        private ManualKeyboardController manual;
+        private IControlSource controlSource;
+
+        public RocketPhysics Rocket { get { return rocket; } }
+        public WindEnvironment Wind { get { return wind; } }
+
+        private void Awake()
+        {
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<RocketPhysicsConfig>();
+            }
+
+            wind = gameObject.AddComponent<WindEnvironment>();
+            wind.Configure(config);
+
+            GameObject rocketRoot = FindRocketRoot();
+            Rigidbody body = rocketRoot.GetComponent<Rigidbody>();
+            if (body == null)
+            {
+                body = rocketRoot.AddComponent<Rigidbody>();
+            }
+            body.useGravity = false;
+            body.linearDamping = 0f;
+            body.angularDamping = config.angularDamping;
+
+            if (rocketRoot.GetComponent<Collider>() == null)
+            {
+                BoxCollider collider = rocketRoot.AddComponent<BoxCollider>();
+                collider.center = new Vector3(0f, 35f, 0f);
+                collider.size = new Vector3(9f, 70f, 9f);
+            }
+
+            rocket = rocketRoot.GetComponent<RocketPhysics>();
+            if (rocket == null)
+            {
+                rocket = rocketRoot.AddComponent<RocketPhysics>();
+            }
+            rocket.Configure(config, wind);
+
+            manual = gameObject.AddComponent<ManualKeyboardController>();
+            controlSource = manual;
+            ResetEpisode();
+        }
+
+        private void FixedUpdate()
+        {
+            if (rocket != null && controlSource != null)
+            {
+                rocket.SetControl(controlSource.GetControl());
+            }
+        }
+
+        public void SetControlSource(IControlSource source)
+        {
+            controlSource = source != null ? source : manual;
+        }
+
+        public void ResetEpisode()
+        {
+            if (rocket != null)
+            {
+                rocket.ResetTo(config.initialPosition, Quaternion.identity);
+            }
+            if (manual != null)
+            {
+                manual.ResetControl();
+            }
+        }
+
+        private static GameObject FindRocketRoot()
+        {
+            GameObject named = GameObject.Find("SuperHeavy");
+            if (named != null)
+            {
+                return named;
+            }
+
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (root.name.Contains("Rocket") || root.name.Contains("SuperHeavy"))
+                {
+                    return root;
+                }
+                foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child.name.Contains("Rocket_Barrel"))
+                    {
+                        return root;
+                    }
+                }
+            }
+
+            throw new MissingReferenceException(
+                "[Chopstick] no rocket root found; open a scene built by ChopstickSceneBuilder");
+        }
+    }
+}

@@ -20,6 +20,7 @@ environment:
   observation_mode: numerical
 
 physics:
+  fixed_delta_time: 0.01
   gravity: -9.81
   initial_altitude: 500.0
   target_height: 74.0

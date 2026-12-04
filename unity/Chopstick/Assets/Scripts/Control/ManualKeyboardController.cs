@@ -1,0 +1,60 @@
+// Keyboard control using the exact same six-channel interface as the RL agents.
+// W/S throttle, A/D gimbal X, Q/E gimbal Z,
+// I/K RCS pitch, J/L RCS yaw, U/O RCS roll.
+
+using UnityEngine;
+
+namespace Chopstick.Control
+{
+    [DefaultExecutionOrder(-250)]
+    public class ManualKeyboardController : MonoBehaviour, IControlSource
+    {
+        [SerializeField] private float throttleStepPerSecond = 0.8f;
+        [SerializeField] private float axisStepPerSecond = 2.0f;
+
+        private RocketControl current;
+
+        public RocketControl GetControl()
+        {
+            return current;
+        }
+
+        public void ResetControl()
+        {
+            current = RocketControl.Zero;
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            current.throttle += Axis(KeyCode.W, KeyCode.S) * throttleStepPerSecond * dt;
+            current.gimbalX += Axis(KeyCode.D, KeyCode.A) * axisStepPerSecond * dt;
+            current.gimbalZ += Axis(KeyCode.E, KeyCode.Q) * axisStepPerSecond * dt;
+            current.rcsPitch += Axis(KeyCode.I, KeyCode.K) * axisStepPerSecond * dt;
+            current.rcsYaw += Axis(KeyCode.L, KeyCode.J) * axisStepPerSecond * dt;
+            current.rcsRoll += Axis(KeyCode.O, KeyCode.U) * axisStepPerSecond * dt;
+
+            current = new RocketControl(
+                current.throttle,
+                current.gimbalX,
+                current.gimbalZ,
+                current.rcsPitch,
+                current.rcsYaw,
+                current.rcsRoll);
+        }
+
+        private static float Axis(KeyCode positive, KeyCode negative)
+        {
+            float value = 0f;
+            if (Input.GetKey(positive))
+            {
+                value += 1f;
+            }
+            if (Input.GetKey(negative))
+            {
+                value -= 1f;
+            }
+            return value;
+        }
+    }
+}

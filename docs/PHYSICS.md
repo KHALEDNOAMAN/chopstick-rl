@@ -11,7 +11,8 @@ the RL reward can be checked against an explicit contract.
 ## Coordinate frame
 
 - Unity world: right-handed, `+Y` up. Tower base at origin.
-- Booster local axis: thrust along local `-Y`; catch hardpoints near the top.
+- Booster local axis: thrust along local `+Y`; engine nozzle one metre below the
+  origin; catch hardpoints near the top.
 - State: position $\mathbf{p}$, velocity $\mathbf{v}$, orientation quaternion $q$,
   angular velocity $\boldsymbol{\omega}$, propellant mass $m_p$.
 
@@ -109,6 +110,35 @@ simulation and perform a catch before any RL agent exists.
 Every simplification added or removed during implementation must be recorded
 here in the same table.
 
+## Phase 3 implementation mapping
+
+| C# file | Responsibility |
+|---|---|
+| `Scripts/Physics/RocketPhysicsConfig.cs` | ScriptableObject holding every parameter above; editor-menu created at `Assets/Configs/RocketPhysicsConfig.asset` |
+| `Scripts/Physics/RocketPhysics.cs` | FixedUpdate integration of gravity, quadratic drag, thrust, gimbal torque, RCS torque, fuel burn and mass update |
+| `Scripts/Control/RocketControl.cs` | Six-channel command struct, shared with the future RL bridge |
+| `Scripts/Control/IControlSource.cs` | Interface implemented by manual control and later by the bridge |
+| `Scripts/Control/ManualKeyboardController.cs` | Keyboard mapping onto the same six channels |
+| `Scripts/Environment/WindEnvironment.cs` | Seedable Perlin gusts on top of a steady wind |
+| `Scripts/Environment/ChopstickSimulation.cs` | Attaches Rigidbody/collider/physics to the imported rocket, owns wind and routes commands |
+| `Scripts/Editor/ChopstickPhysicsSetup.cs` | Creates the config asset and adds the simulation to an open scene |
+
+Thrust direction in body coordinates is
+$(\sin\delta_x,\ \cos\delta_x\cos\delta_z,\ \sin\delta_z)$ with gimbal angles in
+degrees. Positive gimbal X tilts thrust toward body +X, positive Z toward +Z.
+Thrust is applied with `AddForceAtPosition` one metre below the rocket origin,
+so gimbal X produces roll torque about -Z and gimbal Z produces pitch torque
+about -X; RCS torque is added directly in body axes (pitch about X, yaw about Y,
+roll about Z). Variable gravity is applied manually (`useGravity = false`) so the
+config value is authoritative. The fixed timestep is 0.01 s (100 Hz).
+
+Python verification uses `chopstick_rl/utilities/reference_dynamics.py`, which
+mirrors these equations with instantaneous actuation and explicit Euler. It is a
+**test reference only**; Unity remains the authoritative simulation.
+
+Manual keys: W/S throttle, A/D gimbal X, Q/E gimbal Z, I/K RCS pitch,
+J/L RCS yaw, U/O RCS roll.
+
 ## Validation plan (Phase 3/4)
 
 1. Free-fall test: position matches $\tfrac12 g t^2$ within tolerance.
@@ -119,3 +149,8 @@ here in the same table.
 6. Manual catch: a human can complete a successful catch using keyboard control.
 
 Tests 1-5 are automated C#/Python checks; test 6 is a manual acceptance test.
+
+**Status:** the Python reference tests for free fall, hover, fuel flow, drag,
+gimbal signs and quaternion rotation are implemented and passing. The C# files
+have **not been compiled or run in Unity** in this environment because the Editor
+is not installed; tests 1-6 must be repeated in Unity before Phase 4.

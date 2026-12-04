@@ -1,0 +1,34 @@
+// Deterministic, seedable wind disturbance model.
+// Steady component plus smooth Perlin gusts; spatially uniform over the vehicle.
+
+using UnityEngine;
+using Chopstick.Physics;
+
+namespace Chopstick.Environment
+{
+    public class WindEnvironment : MonoBehaviour
+    {
+        private RocketPhysicsConfig config;
+        private float noiseOffset;
+
+        public void Configure(RocketPhysicsConfig physicsConfig)
+        {
+            config = physicsConfig;
+            noiseOffset = config.windSeed * 0.017f;
+        }
+
+        public Vector3 Sample(float time)
+        {
+            if (config == null)
+            {
+                return Vector3.zero;
+            }
+
+            float t = time * config.windGustRate;
+            float x = Mathf.PerlinNoise(noiseOffset, t + 0.13f) * 2f - 1f;
+            float y = Mathf.PerlinNoise(noiseOffset + 11.3f, t + 0.57f) * 2f - 1f;
+            float z = Mathf.PerlinNoise(noiseOffset + 23.7f, t + 1.11f) * 2f - 1f;
+            return new Vector3(x, y * 0.25f, z) * config.maxWindSpeed;
+        }
+    }
+}

@@ -77,9 +77,12 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         failures.append(f"invalid Unity manifest: {exc}")
 
-    if (ROOT / "unity/Chopstick/ProjectSettings/ProjectVersion.txt").read_text(
+    version_lines = (ROOT / "unity/Chopstick/ProjectSettings/ProjectVersion.txt").read_text(
         encoding="utf-8"
-    ).strip() != "m_EditorVersion: 6000.3.29f1":
+    ).splitlines()
+    if not any(
+        line.strip() == "m_EditorVersion: 6000.3.29f1" for line in version_lines
+    ):
         failures.append("unexpected Unity target version")
 
     if failures:

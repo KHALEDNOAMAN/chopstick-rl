@@ -8,6 +8,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Chopstick.Environment;
+using Chopstick.Physics;
 
 namespace Chopstick.Editor
 {
@@ -52,6 +54,12 @@ namespace Chopstick.Editor
 
             SetupLighting(visualization);
             SetupCameras(visualization, tower);
+
+            ChopstickPhysicsSetup.CreateConfig();
+            GameObject simulationObject = new GameObject("Chopstick Simulation");
+            ChopstickSimulation simulation = simulationObject.AddComponent<ChopstickSimulation>();
+            simulation.config = AssetDatabase.LoadAssetAtPath<RocketPhysicsConfig>(
+                ChopstickPhysicsSetup.ConfigPath);
 
             string path = visualization
                 ? "Assets/Scenes/Visualization.unity"
