@@ -1,9 +1,11 @@
 # RL algorithms: mathematical foundations
 
-This document defines what each of the seven algorithms will implement, the
+This document defines what each of the seven algorithms implements, the
 objectives they optimize, and how they interact with the single common
-environment. **Nothing described here is implemented yet** — Phase 6 work.
-Equations are written down first so implementations can be reviewed against them.
+environment. Equations are written first so implementations can be reviewed
+against them. All seven now exist as independent PyTorch modules under
+`python/chopstick_rl/algorithms/` and have mock-environment smoke tests; real
+Unity training has not been run here.
 
 All algorithms are implemented **independently in PyTorch**. We do not import
 complete implementations from Stable-Baselines3, CleanRL or Unity ML-Agents.

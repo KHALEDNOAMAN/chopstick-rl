@@ -1,7 +1,9 @@
 # Experiments and comparison methodology
 
-Planned in Phase 1; implemented in Phases 6-7. No results exist yet and none are
-claimed here.
+Implemented in Phases 6-7: the CLI, configs, logging, checkpoints, PID baseline,
+metrics and plotting functions all exist and are exercised with the local mock.
+**No real Unity results exist yet and none are claimed here.** Run multi-seed
+experiments against Unity before using these plots for comparisons.
 
 ## Common training interface
 

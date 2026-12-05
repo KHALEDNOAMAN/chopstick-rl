@@ -121,7 +121,17 @@ reporting, and a Python reference validator with tests.
 Implemented in Phase 5: the 33-float observation builder, shared reward
 calculator, UDP/JSON bridge on the Unity side, and the Python `ChopstickEnv`,
 `UnityBridge` client and local mock server. Integration tests exercise real UDP
-round trips against the mock server. C# remains uncompiled here (no Editor).
+round trips against the mock server.
+
+Implemented in Phase 6: DQN, REINFORCE, GRPO, TRPO, PPO, PETS and
+AlphaZero-inspired MCTS as separate PyTorch modules behind a common agent
+interface. Each has a smoke test using the mock environment.
+
+Implemented in Phase 7: `training/train.py`, seven YAML configs, episode CSV/
+TensorBoard logging, checkpoints, PID baseline, metrics and Matplotlib figures.
+
+C# remains uncompiled here (no Editor), and **no real Unity results are
+reported**; all executed tests use the mock environment.
 
 Reserved (empty module boundaries, explicitly not implementations): all files
 under `algorithms/`, `environment/`, `networks/`, `training/`, `evaluation/` and

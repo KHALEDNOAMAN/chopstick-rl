@@ -7,11 +7,11 @@ returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
 learning algorithms.
 
-> **Status: Phases 3-5 implemented (physics, catching and RL integration).**
-> C# dynamics, control, catching and a UDP bridge exist; the Python Gymnasium
-> environment, protocol client and local mock are tested with real sockets.
-> The seven RL algorithms are still unimplemented. The Unity Editor is not
-> installed here, so C# scripts and scenes are unverified in Unity.
+> **Status: all seven phases implemented.** C# physics, control, catching and a
+> UDP bridge; a tested Gymnasium environment; seven independent PyTorch
+> algorithms; and a common training/experiment CLI with plots and a PID baseline.
+> The Unity Editor is not installed here, so C# is uncompiled and **no real
+> Unity training results are claimed**. All executed tests use the local mock.
 > See [Project status](#project-status).
 
 ## Goals
@@ -107,11 +107,14 @@ python/.venv/bin/python scripts/verify_assets.py
 In Unity 6, open `unity/Chopstick`, then run **Chopstick > 1. Setup Materials**
 and **Chopstick > 2. Build Training Scene / Build Visualization Scene**.
 
-Planned training CLI (implemented in Phase 6, shown here as the target contract):
+Train an algorithm (from `python/`, with the project environment active):
 
 ```bash
 python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 ```
+
+Add `--use-mock` for a smoke run without Unity, `--eval` for deterministic
+evaluation, `--resume` to continue from a checkpoint, and `--seed` for repeats.
 
 ## Project status
 
@@ -122,8 +125,8 @@ python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 | 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (Unity verification pending) |
 | 4 | Catching arms, hardpoints, catch validation | **Implemented** (Unity verification pending) |
 | 5 | Python environment + Unity bridge | **Implemented** (Unity round-trip unverified) |
-| 6 | Seven independent RL algorithms | Not started |
-| 7 | Experiments, comparison, visualization | Not started |
+| 6 | Seven independent RL algorithms | **Implemented** (mock-validated) |
+| 7 | Experiments, comparison, visualization | **Implemented** (no results claimed) |
 
 Nothing in `algorithms/` is implemented yet; the directories exist only as
 reserved module boundaries. No assets or training results have been fabricated.

@@ -1,0 +1,16 @@
+# AlphaZero-inspired MCTS over the discretized control grid.
+algorithm:
+  learning_rate: 0.001
+  gamma: 0.99
+  mcts_simulations: 12
+  mcts_depth: 4
+  cpuct: 1.5
+  temperature: 1.0
+  dirichlet_alpha: 0.3
+  dirichlet_fraction: 0.05
+  train_epochs: 3
+  hidden_sizes: [128, 128]
+  model_warmup_steps: 100
+  model_train_epochs: 3
+  buffer_size: 20000
+  max_steps: 2000

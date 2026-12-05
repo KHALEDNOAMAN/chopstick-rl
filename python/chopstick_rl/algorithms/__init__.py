@@ -1,1 +1,5 @@
-﻿"""Independent PyTorch implementations of seven RL algorithms (Phase 6)."""
+﻿"""Independent PyTorch implementations of seven RL algorithms."""
+
+from chopstick_rl.algorithms.base import BaseAgent
+
+__all__ = ["BaseAgent"]

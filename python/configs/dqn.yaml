@@ -1,0 +1,13 @@
+# DQN — discrete 729-action grid.
+algorithm:
+  learning_rate: 0.001
+  gamma: 0.99
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.9995
+  target_sync_steps: 500
+  buffer_size: 50000
+  batch_size: 64
+  hidden_sizes: [128, 128]
+  max_steps: 2000
+  discrete_actions: 729

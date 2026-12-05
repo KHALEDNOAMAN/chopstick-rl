@@ -1,0 +1,12 @@
+# TRPO — trust region enforced by conjugate gradient and line search.
+algorithm:
+  learning_rate: 0.001
+  gamma: 0.99
+  gae_lambda: 0.95
+  max_kl: 0.01
+  damping: 0.1
+  cg_iterations: 10
+  line_search_steps: 10
+  value_epochs: 5
+  hidden_sizes: [128, 128]
+  max_steps: 2000

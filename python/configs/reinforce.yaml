@@ -1,0 +1,9 @@
+# REINFORCE — Monte Carlo policy gradient, continuous controls.
+algorithm:
+  learning_rate: 0.0003
+  gamma: 0.99
+  entropy_coefficient: 0.01
+  use_baseline: false
+  normalize_returns: true
+  hidden_sizes: [128, 128]
+  max_steps: 2000
