@@ -76,11 +76,29 @@ namespace Chopstick.Editor
                 : "Assets/Scenes/Training.unity";
 
             EditorSceneManager.SaveScene(scene, path);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
+            RegisterScenesInBuildSettings();
             Debug.Log(
                 "[Chopstick] built " + path +
                 " | rocket start altitude=" + RocketStartAltitude +
                 "m | catch height=" + CatchHeight + "m");
+        }
+
+        private static void RegisterScenesInBuildSettings()
+        {
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
+            foreach (string scenePath in new[]
+            {
+                "Assets/Scenes/Training.unity",
+                "Assets/Scenes/Visualization.unity",
+            })
+            {
+                if (System.IO.File.Exists(scenePath))
+                {
+                    scenes.Add(new EditorBuildSettingsScene(scenePath, true));
+                }
+            }
+
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         private static GameObject InstantiateModel(string assetPath, Vector3 position)

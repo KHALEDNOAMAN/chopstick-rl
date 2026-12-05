@@ -7,12 +7,12 @@ returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
 learning algorithms.
 
-> **Status: all seven phases implemented.** C# physics, control, catching and a
-> UDP bridge; a tested Gymnasium environment; seven independent PyTorch
-> algorithms; and a common training/experiment CLI with plots and a PID baseline.
-> The Unity Editor is not installed here, so C# is uncompiled and **no real
-> Unity training results are claimed**. All executed tests use the local mock.
-> See [Project status](#project-status).
+> **Status: all seven phases implemented and the Unity project verified.** C#
+> physics, control, catching and a UDP bridge; a tested Gymnasium environment;
+> seven independent PyTorch algorithms; and a common training/experiment CLI with
+> plots and a PID baseline. Unity 6000.3.29f1 compiles the project cleanly, both
+> scenes build, and a live play-mode UDP round-trip passes. **No real Unity
+> training results are claimed yet.** See [Project status](#project-status).
 
 ## Goals
 
@@ -53,8 +53,8 @@ chopstick-rl/
 
 | Tool | Required version | Notes |
 |---|---|---|
-| Unity Editor | 6000.3.29f1 (Unity 6.3 LTS) targeted | **Not installed** in this session; install via Unity Hub |
-| Blender | 4.x or newer recommended | **Not installed**; needed from Phase 2 |
+| Unity Editor | 6000.3.29f1 (Unity 6.3 LTS) | Installed locally; install via Unity Hub elsewhere |
+| Blender | 4.x or newer recommended | Installed locally (4.5.17 LTS); needed to rebuild assets |
 | Python | 3.10.12 (project-local, managed by uv) | System Python is left untouched |
 | uv | >= 0.4 | Already installed in this session |
 
@@ -121,15 +121,21 @@ evaluation, `--resume` to continue from a checkpoint, and `--seed` for repeats.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation, tooling, docs | **Complete** |
-| 2 | Blender rocket / tower / environment models | **Complete** (Unity import unverified) |
-| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (Unity verification pending) |
-| 4 | Catching arms, hardpoints, catch validation | **Implemented** (Unity verification pending) |
-| 5 | Python environment + Unity bridge | **Implemented** (Unity round-trip unverified) |
+| 2 | Blender rocket / tower / environment models | **Complete** (Unity import verified) |
+| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (Unity compile + runtime smoke verified) |
+| 4 | Catching arms, hardpoints, catch validation | **Implemented** (scene/runtime wiring verified) |
+| 5 | Python environment + Unity bridge | **Complete** (live Unity round-trip verified) |
 | 6 | Seven independent RL algorithms | **Implemented** (mock-validated) |
 | 7 | Experiments, comparison, visualization | **Implemented** (no results claimed) |
 
-Nothing in `algorithms/` is implemented yet; the directories exist only as
-reserved module boundaries. No assets or training results have been fabricated.
+Verified with Unity 6000.3.29f1: batch compile with no errors, both scenes built,
+491 renderers with materials assigned, expected cameras and one audio listener
+per scene, and a live play-mode UDP reset plus five-step round-trip through
+`ChopstickBridge`. The full physics acceptance matrix (hover, fuel burn, manual
+catch) is still listed in [docs/PHYSICS.md](docs/PHYSICS.md#validation-plan-phase-34).
+The generated scenes, materials and ScriptableObject configs are committed, so
+the project opens ready to play. No assets or training results have been
+fabricated.
 
 ## Documentation
 

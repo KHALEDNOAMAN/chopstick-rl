@@ -130,9 +130,10 @@ interface. Each has a smoke test using the mock environment.
 Implemented in Phase 7: `training/train.py`, seven YAML configs, episode CSV/
 TensorBoard logging, checkpoints, PID baseline, metrics and Matplotlib figures.
 
-C# remains uncompiled here (no Editor), and **no real Unity results are
-reported**; all executed tests use the mock environment.
+The C# project compiles cleanly in Unity 6000.3.29f1, both scenes build, and a
+live play-mode UDP round-trip passes. **No real Unity training results are
+reported yet**; algorithm smoke tests still use the mock environment.
 
-Reserved (empty module boundaries, explicitly not implementations): all files
-under `algorithms/`, `environment/`, `networks/`, `training/`, `evaluation/` and
-`visualization/`, plus Unity scripts and Blender files.
+All Phase 1-7 module boundaries now contain implementations: Python algorithms,
+environment, networks, training, evaluation, visualization, Unity scripts and
+the Blender asset pipeline.

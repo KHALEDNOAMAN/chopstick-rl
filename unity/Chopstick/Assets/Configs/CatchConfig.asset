@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d02fe77b61dce709840715278673630, type: 3}
+  m_Name: CatchConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Chopstick.Catching.CatchConfig
+  positivePinName: Rocket_CatchPin_PosY
+  negativePinName: Rocket_CatchPin_NegY
+  positiveArmTipName: Chopstick_Arm_PosY_HornBack
+  negativeArmTipName: Chopstick_Arm_NegY_HornBack
+  positivePivotName: ChopstickArm_PosY_Pivot
+  negativePivotName: ChopstickArm_NegY_Pivot
+  tipDistanceTolerance: 1.2
+  verticalTolerance: 0.8
+  horizontalTolerance: 1
+  maxTiltDegrees: 6
+  maxCatchSpeed: 4
+  maxAngularSpeedDegrees: 12
+  minDwellSeconds: 0.15
+  openAngleDegrees: 25
+  closedAngleDegrees: 0
+  armSpeedDegreesPerSecond: 18
+  armEngagedToleranceDegrees: 1.5
+  armCloseDistance: 12
+  armHeight: 74
+  targetCenter: {x: 18, y: 74, z: 0}

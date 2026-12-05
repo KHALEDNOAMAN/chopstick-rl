@@ -151,6 +151,8 @@ J/L RCS yaw, U/O RCS roll.
 Tests 1-5 are automated C#/Python checks; test 6 is a manual acceptance test.
 
 **Status:** the Python reference tests for free fall, hover, fuel flow, drag,
-gimbal signs and quaternion rotation are implemented and passing. The C# files
-have **not been compiled or run in Unity** in this environment because the Editor
-is not installed; tests 1-6 must be repeated in Unity before Phase 4.
+gimbal signs and quaternion rotation are implemented and passing. The C# project
+compiles cleanly in Unity 6000.3.29f1, both scenes build, and a live play-mode
+smoke test confirms gravity descent, stable fuel accounting and the UDP bridge
+reset/step contract. Tests 1-6 have not yet been run as a formal Unity test
+suite, so no Unity-trained results are claimed.

@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45014ced52ab8135d859a705ff9dc2a5, type: 3}
+  m_Name: RocketPhysicsConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Chopstick.Physics.RocketPhysicsConfig
+  gravity: {x: 0, y: -9.81, z: 0}
+  dryMass: 25000
+  propellantMass: 350000
+  inertiaTensor: {x: 12000000, y: 700000, z: 12000000}
+  maxThrust: 7357500
+  specificImpulse: 330
+  standardGravity: 9.80665
+  throttleSlewRate: 2
+  ignitionDelay: 0.25
+  shutdownDelay: 0.15
+  engineOffsetBelowOrigin: 1
+  maxGimbalDegrees: 7
+  gimbalSlewDegreesPerSecond: 20
+  maxRcsTorque: {x: 4000000, y: 4000000, z: 2000000}
+  dragCoefficientArea: 8
+  seaLevelDensity: 1.225
+  densityScaleHeight: 8500
+  maxWindSpeed: 12
+  windGustRate: 0.08
+  windSeed: 42
+  angularDamping: 0.25
+  initialPosition: {x: 18, y: 500, z: 0}
+  catchHeight: 74

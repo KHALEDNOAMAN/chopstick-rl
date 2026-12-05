@@ -96,10 +96,16 @@ clouds. All textures are seeded and deterministic.
 - Two NumPy broadcasting bugs in the texture generator were found and fixed
   during verification.
 
+## Unity import verification
+
+Unity 6000.3.29f1 imported all three FBX files and compiled the editor scripts.
+Both training and visualization scenes build successfully: 491 mesh renderers
+receive materials, the tower arm pivots and rocket catch pins are found at
+runtime, and the scenes contain the expected cameras and one audio listener.
+
 ## Not yet done
 
-- Unity Editor is not installed here, so C# editor scripts were **not compiled**
-  and the scenes were **not opened or rendered**. This must be verified in Unity.
 - Engine plume particles, exhaust ignition animation, clouds as geometry and
-  live telemetry overlay are visualization work for Phase 4/7.
-- Catch-arm animation and physics components arrive in Phases 3-4.
+  live telemetry overlay are visualization work for Phase 7.
+- The catch mechanism is wired and driven at runtime, but a full manual catch
+  acceptance run has not been recorded.

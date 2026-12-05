@@ -112,6 +112,22 @@ namespace Chopstick.Communication
 
             Incoming incoming = pending.Value;
             BridgeRequest request = incoming.request;
+            if (request.reset)
+            {
+                SendResponse(new BridgeResponse
+                {
+                    episode_id = request.episode_id,
+                    step_index = 0,
+                    observation = observations.Build(),
+                    reward = 0f,
+                    terminated = false,
+                    truncated = false,
+                    info = BuildInfo(string.Empty),
+                }, incoming.endpoint);
+                pending = null;
+                return;
+            }
+
             rewards.ComputeStep();
             episodeSteps++;
 
@@ -134,7 +150,7 @@ namespace Chopstick.Communication
             BridgeResponse response = new BridgeResponse
             {
                 episode_id = request.episode_id,
-                step_index = request.step_index,
+                step_index = episodeSteps,
                 observation = observations.Build(),
                 reward = rewards.StepReward + (terminalApplied ? rewards.TerminalReward : 0f),
                 terminated = terminated,
@@ -142,9 +158,14 @@ namespace Chopstick.Communication
                 info = BuildInfo(reason)
             };
 
-            byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(response));
-            sender.Send(bytes, bytes.Length, incoming.endpoint);
+            SendResponse(response, incoming.endpoint);
             pending = null;
+        }
+
+        private void SendResponse(BridgeResponse response, IPEndPoint endpoint)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(response));
+            sender.Send(bytes, bytes.Length, endpoint);
         }
 
         private BridgeInfo BuildInfo(string reason)

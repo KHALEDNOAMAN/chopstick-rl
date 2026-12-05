@@ -1,13 +1,20 @@
 # Unity project: Chopstick
 
-This directory is the Unity 6 project skeleton for CHOPSTICK.
+This directory is the Unity 6 project for CHOPSTICK.
 
 ## Status
 
-The Unity Editor is **not installed** in the environment where Phase 1 was
-executed. The skeleton contains the folder layout, a package manifest and a
-declared target editor version, but it has not been opened or compiled by Unity.
-No scenes, scripts, models or materials exist yet — those are Phase 2-4 work.
+Opened, imported and compiled with Unity **6000.3.29f1**. The project builds both
+scenes without compile errors, all imported models use the generated materials,
+and a live play-mode UDP round-trip through `ChopstickBridge` passes. The
+generated `Training.unity`, `Visualization.unity`, materials and config assets
+are committed, so the project opens ready to play.
+
+Rebuild the scenes at any time with the editor menu:
+
+1. **Chopstick > 1. Setup Materials**
+2. **Chopstick > 2. Build Training Scene**
+3. **Chopstick > 2. Build Visualization Scene**
 
 ## Target editor
 
