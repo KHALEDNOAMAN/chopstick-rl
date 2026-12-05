@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Chopstick.Control;
 using Chopstick.Physics;
+using Chopstick.Catching;
 
 namespace Chopstick.Environment
 {
@@ -13,14 +14,17 @@ namespace Chopstick.Environment
     public class ChopstickSimulation : MonoBehaviour
     {
         public RocketPhysicsConfig config;
+        public CatchConfig catchConfig;
 
         private RocketPhysics rocket;
         private WindEnvironment wind;
+        private CatchValidator validator;
         private ManualKeyboardController manual;
         private IControlSource controlSource;
 
         public RocketPhysics Rocket { get { return rocket; } }
         public WindEnvironment Wind { get { return wind; } }
+        public CatchValidator Validator { get { return validator; } }
 
         private void Awake()
         {
@@ -56,6 +60,17 @@ namespace Chopstick.Environment
             }
             rocket.Configure(config, wind);
 
+            if (catchConfig == null)
+            {
+                catchConfig = ScriptableObject.CreateInstance<CatchConfig>();
+            }
+            validator = gameObject.GetComponent<CatchValidator>();
+            if (validator == null)
+            {
+                validator = gameObject.AddComponent<CatchValidator>();
+            }
+            validator.Configure(catchConfig, body, rocketRoot.transform, rocket);
+
             manual = gameObject.AddComponent<ManualKeyboardController>();
             controlSource = manual;
             ResetEpisode();
@@ -79,6 +94,10 @@ namespace Chopstick.Environment
             if (rocket != null)
             {
                 rocket.ResetTo(config.initialPosition, Quaternion.identity);
+            }
+            if (validator != null)
+            {
+                validator.ResetCatch();
             }
             if (manual != null)
             {

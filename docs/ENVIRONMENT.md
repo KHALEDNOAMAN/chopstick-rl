@@ -113,6 +113,13 @@ or loss of control beyond a configurable threshold.
 `info` includes `catch_success`, `position_error`, `relative_velocity`,
 `orientation_error`, `fuel_used`, `termination_reason`, and the reward breakdown.
 
+Phase 4 implements the validator in `Scripts/Catching/CatchValidator.cs`. It
+checks arm-tip/hardpoint distance, vertical and horizontal alignment, tilt,
+relative and angular velocity, arm engagement, a dwell time and the absence of
+unsafe tower contact. All conditions must hold; a tower touch alone sets
+`unsafe_contact` and a failure reason, never `catch_success=True`. Arm state and
+engagement flags are exposed through `GetArmState()` for the observation vector.
+
 ## Episode statistics
 
 Every episode is recorded with: seed, steps, return, success flag, component

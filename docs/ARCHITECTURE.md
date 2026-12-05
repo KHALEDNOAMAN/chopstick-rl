@@ -112,7 +112,12 @@ assemble both scenes.
 
 Implemented in Phase 3: configurable C# rigid-body dynamics, engine/gimbal/RCS,
 fuel and wind, a manual keyboard controller, and a Python reference model used
-for executable equation tests. All C# remains uncompiled here (no Editor).
+for executable equation tests.
+
+Implemented in Phase 4: scripted catch arms, hardpoint/tip alignment checks,
+catch validation with dwell and safety limits, collision-based unsafe-contact
+reporting, and a Python reference validator with tests. All C# remains
+uncompiled here (no Editor).
 
 Reserved (empty module boundaries, explicitly not implementations): all files
 under `algorithms/`, `environment/`, `networks/`, `training/`, `evaluation/` and

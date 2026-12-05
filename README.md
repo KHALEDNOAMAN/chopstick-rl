@@ -7,11 +7,12 @@ returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
 learning algorithms.
 
-> **Status: Phase 3 implemented (physics and control).** C# rigid-body dynamics,
-> engine/gimbal/RCS, fuel, wind and keyboard control exist, plus a Python
-> reference model with passing tests. Catch mechanics and RL algorithms are still
-> unimplemented. The Unity Editor is not installed here, so C# scripts and scenes
-> are unverified in Unity. See [Project status](#project-status).
+> **Status: Phases 3-4 implemented (physics, control and catching).** C#
+> rigid-body dynamics, engine/gimbal/RCS, fuel, wind, keyboard control and a
+> validated catching system exist, plus Python reference models with passing
+> tests. RL integration and algorithms are still unimplemented. The Unity Editor
+> is not installed here, so C# scripts and scenes are unverified in Unity.
+> See [Project status](#project-status).
 
 ## Goals
 
@@ -119,7 +120,7 @@ python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 | 1 | Foundation, tooling, docs | **Complete** |
 | 2 | Blender rocket / tower / environment models | **Complete** (Unity import unverified) |
 | 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (Unity verification pending) |
-| 4 | Catching arms, hardpoints, catch validation | Not started |
+| 4 | Catching arms, hardpoints, catch validation | **Implemented** (Unity verification pending) |
 | 5 | Python environment + Unity bridge | Not started |
 | 6 | Seven independent RL algorithms | Not started |
 | 7 | Experiments, comparison, visualization | Not started |
