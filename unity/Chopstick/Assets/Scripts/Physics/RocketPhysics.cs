@@ -78,7 +78,7 @@ namespace Chopstick.Physics
             body.inertiaTensor = config.inertiaTensor;
             body.position = position;
             body.rotation = rotation;
-            body.velocity = Vector3.zero;
+            body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             transform.SetPositionAndRotation(position, rotation);
         }
@@ -107,7 +107,7 @@ namespace Chopstick.Physics
 
             Vector3 gravityForce = config.gravity * body.mass;
             CurrentWind = wind != null ? wind.Sample(Time.time) : Vector3.zero;
-            Vector3 relativeVelocity = body.velocity - CurrentWind;
+            Vector3 relativeVelocity = body.linearVelocity - CurrentWind;
             AirDensity = config.seaLevelDensity * Mathf.Exp(-Altitude / config.densityScaleHeight);
             Vector3 dragForce = -0.5f * AirDensity * config.dragCoefficientArea *
                 relativeVelocity.magnitude * relativeVelocity;

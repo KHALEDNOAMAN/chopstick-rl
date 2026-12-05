@@ -168,7 +168,7 @@ namespace Chopstick.Catching
                 HorizontalDistance(positivePin.position, positiveArm.Tip.position),
                 HorizontalDistance(negativePin.position, negativeArm.Tip.position));
             float tilt = Vector3.Angle(rocketRoot.up, Vector3.up);
-            float relativeVelocity = body.velocity.magnitude;
+            float relativeVelocity = body.linearVelocity.magnitude;
             float angularVelocity = body.angularVelocity.magnitude * Mathf.Rad2Deg;
 
             bool aligned = distance <= config.tipDistanceTolerance
@@ -200,7 +200,7 @@ namespace Chopstick.Catching
         private void CompleteCatch(float distance, float velocity, float tilt, float angular)
         {
             Success = true;
-            body.velocity = Vector3.zero;
+            body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             body.isKinematic = true;
             LastResult = new CatchResult

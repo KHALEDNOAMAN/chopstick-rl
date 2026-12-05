@@ -67,7 +67,7 @@ namespace Chopstick.Environment
             }
 
             float distance = Vector3.Distance(PinPosition(), targetCenter);
-            float velocity = body.velocity.magnitude;
+            float velocity = body.linearVelocity.magnitude;
             float angular = body.angularVelocity.magnitude;
             float tilt = Vector3.Angle(rocket.transform.up, Vector3.up);
             float fuel = rocket != null ? rocket.FuelRemaining : 0f;

@@ -81,7 +81,7 @@ namespace Chopstick.Editor
         private static Material CreateLitMaterial(
             string name,
             string albedoFile,
-            string? normalFile,
+            string normalFile,
             float metallic,
             float smoothness)
         {

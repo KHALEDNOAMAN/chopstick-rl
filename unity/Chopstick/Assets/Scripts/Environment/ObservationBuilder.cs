@@ -42,7 +42,7 @@ namespace Chopstick.Environment
 
             Rigidbody body = rocket.GetComponent<Rigidbody>();
             Vector3 position = rocket.transform.position;
-            Vector3 velocity = body.velocity;
+            Vector3 velocity = body.linearVelocity;
             Quaternion rotation = rocket.transform.rotation;
             Vector3 angular = body.angularVelocity;
             Vector3 relativePosition = position - targetCenter;
