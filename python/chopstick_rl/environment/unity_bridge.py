@@ -1,0 +1,113 @@
+"""Small UDP/JSON client for the Unity bridge.
+
+The protocol is owned by this project (see docs/ARCHITECTURE.md) rather than
+mlagents-envs, whose numpy pin conflicts with the PyTorch stack.
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+from dataclasses import dataclass
+from typing import Any
+
+OBSERVATION_SIZE = 33
+ACTION_SIZE = 6
+
+
+@dataclass
+class BridgeConfig:
+    """Connection settings for one Unity worker."""
+
+    host: str = "127.0.0.1"
+    port: int = 55001
+    timeout_seconds: float = 30.0
+    max_datagram_bytes: int = 65535
+
+
+class BridgeTimeoutError(RuntimeError):
+    """Raised when Unity does not answer a request in time."""
+
+
+class BridgeProtocolError(RuntimeError):
+    """Raised when Unity returns a malformed response."""
+
+
+class UnityBridge:
+    """Request/response UDP client. One call equals one Unity physics step."""
+
+    def __init__(self, config: BridgeConfig | None = None) -> None:
+        self.config = config or BridgeConfig()
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.settimeout(self.config.timeout_seconds)
+        self.remote = (self.config.host, self.config.port)
+        self.episode_id = 0
+        self.step_index = 0
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        """Reset the Unity episode and return the first observation."""
+        self.episode_id += 1
+        self.step_index = 0
+        return self.exchange(reset=True, seed=seed, action=[0.0] * ACTION_SIZE)
+
+    def step(self, action: list[float]) -> dict[str, Any]:
+        """Apply one action and return Unity's response."""
+        response = self.exchange(reset=False, seed=0, action=action)
+        self.step_index += 1
+        return response
+
+    def exchange(
+        self, *, reset: bool, seed: int, action: list[float]
+    ) -> dict[str, Any]:
+        """Serialize a request, wait for a validated response."""
+        if len(action) != ACTION_SIZE:
+            raise ValueError(f"action must have {ACTION_SIZE} values, got {len(action)}")
+        payload = {
+            "episode_id": self.episode_id,
+            "step_index": self.step_index,
+            "action": [float(value) for value in action],
+            "reset": bool(reset),
+            "seed": int(seed),
+        }
+        data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        try:
+            self.socket.sendto(data, self.remote)
+            raw, _ = self.socket.recvfrom(self.config.max_datagram_bytes)
+        except (TimeoutError, ConnectionResetError) as exc:
+            # Windows reports an ICMP port-unreachable as ConnectionResetError.
+            raise BridgeTimeoutError(
+                f"no Unity response from {self.remote} within "
+                f"{self.config.timeout_seconds}s"
+            ) from exc
+        try:
+            response = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise BridgeProtocolError("Unity response is not valid JSON") from exc
+        self._validate(response)
+        return response
+
+    @staticmethod
+    def _validate(response: dict[str, Any]) -> None:
+        """Fail loudly on truncated or inconsistent packets."""
+        required = ("episode_id", "step_index", "observation", "reward", "terminated", "truncated", "info")
+        missing = [key for key in required if key not in response]
+        if missing:
+            raise BridgeProtocolError(f"Unity response missing keys: {missing}")
+        observation = response["observation"]
+        if not isinstance(observation, list) or len(observation) != OBSERVATION_SIZE:
+            raise BridgeProtocolError(
+                f"observation must contain {OBSERVATION_SIZE} floats, got "
+                f"{len(observation) if isinstance(observation, list) else type(observation)}"
+            )
+        if not isinstance(response["info"], dict):
+            raise BridgeProtocolError("info must be an object")
+
+    def close(self) -> None:
+        """Close the socket."""
+        self.socket.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()

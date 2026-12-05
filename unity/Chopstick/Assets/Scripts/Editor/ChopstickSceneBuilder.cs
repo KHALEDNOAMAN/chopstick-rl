@@ -9,6 +9,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Chopstick.Catching;
+using Chopstick.Communication;
 using Chopstick.Environment;
 using Chopstick.Physics;
 
@@ -58,12 +59,17 @@ namespace Chopstick.Editor
 
             ChopstickPhysicsSetup.CreateConfig();
             ChopstickPhysicsSetup.CreateCatchConfig();
+            ChopstickPhysicsSetup.CreateEpisodeConfig();
             GameObject simulationObject = new GameObject("Chopstick Simulation");
             ChopstickSimulation simulation = simulationObject.AddComponent<ChopstickSimulation>();
             simulation.config = AssetDatabase.LoadAssetAtPath<RocketPhysicsConfig>(
                 ChopstickPhysicsSetup.ConfigPath);
             simulation.catchConfig = AssetDatabase.LoadAssetAtPath<CatchConfig>(
                 ChopstickPhysicsSetup.CatchConfigPath);
+
+            ChopstickBridge bridge = simulationObject.AddComponent<ChopstickBridge>();
+            bridge.episodeConfig = AssetDatabase.LoadAssetAtPath<EpisodeConfig>(
+                ChopstickPhysicsSetup.EpisodeConfigPath);
 
             string path = visualization
                 ? "Assets/Scenes/Visualization.unity"

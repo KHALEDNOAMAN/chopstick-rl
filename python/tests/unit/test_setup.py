@@ -37,6 +37,16 @@ def test_unity_manifest_is_valid_json() -> None:
     assert "com.unity.modules.physics" in data["dependencies"]
 
 
+def test_discrete_action_mapping() -> None:
+    """The 729-action grid decodes into the documented six controls."""
+    from chopstick_rl.environment.chopstick_env import decode_discrete_action
+
+    first = decode_discrete_action(0)
+    last = decode_discrete_action(728)
+    assert first.tolist() == [0.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+    assert last.tolist() == [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+
 def test_core_numerical_stack_imports() -> None:
     """Core dependencies are available in the isolated environment."""
     import gymnasium

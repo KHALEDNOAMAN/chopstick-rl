@@ -1,0 +1,237 @@
+// UDP/JSON bridge between Python and the Unity simulation.
+// One request -> one physics step -> one response. The listener runs on a
+// background thread; all Unity API calls stay on the main thread.
+
+using System;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using UnityEngine;
+using Chopstick.Catching;
+using Chopstick.Environment;
+
+namespace Chopstick.Communication
+{
+    [DefaultExecutionOrder(0)]
+    public class ChopstickBridge : MonoBehaviour
+    {
+        public int port = 55001;
+        public EpisodeConfig episodeConfig;
+
+        private struct Incoming
+        {
+            public BridgeRequest request;
+            public IPEndPoint endpoint;
+        }
+
+        private ChopstickSimulation simulation;
+        private RocketPhysics rocket;
+        private CatchValidator validator;
+        private WindEnvironment wind;
+        private RewardCalculator rewards;
+        private ObservationBuilder observations;
+        private ActionControlSource actions;
+
+        private UdpClient listener;
+        private UdpClient sender;
+        private Thread listenerThread;
+        private ConcurrentQueue<Incoming> queue;
+        private Incoming? pending;
+        private int episodeSteps;
+        private int episodeId;
+        private bool terminalApplied;
+        private volatile bool running;
+
+        private void Awake()
+        {
+            simulation = FindFirstObjectByType<ChopstickSimulation>();
+            if (simulation == null)
+            {
+                Debug.LogError("[Chopstick] bridge requires a ChopstickSimulation in the scene");
+                enabled = false;
+                return;
+            }
+
+            if (episodeConfig == null)
+            {
+                episodeConfig = ScriptableObject.CreateInstance<EpisodeConfig>();
+            }
+
+            rocket = simulation.Rocket;
+            validator = simulation.Validator;
+            wind = simulation.Wind;
+
+            rewards = gameObject.AddComponent<RewardCalculator>();
+            rewards.Configure(episodeConfig, rocket, simulation.catchConfig.targetCenter);
+            observations = gameObject.AddComponent<ObservationBuilder>();
+            observations.Configure(
+                episodeConfig, rocket, wind, validator,
+                simulation.catchConfig.targetCenter, simulation.config.maxWindSpeed);
+
+            actions = new ActionControlSource();
+            simulation.SetControlSource(actions);
+
+            queue = new ConcurrentQueue<Incoming>();
+            listener = new UdpClient(port);
+            sender = new UdpClient();
+            running = true;
+            listenerThread = new Thread(ListenLoop) { IsBackground = true };
+            listenerThread.Start();
+            Debug.Log("[Chopstick] bridge listening on UDP " + port);
+        }
+
+        private void Update()
+        {
+            if (pending.HasValue || queue.IsEmpty)
+            {
+                return;
+            }
+            Incoming incoming;
+            if (!queue.TryDequeue(out incoming))
+            {
+                return;
+            }
+
+            pending = incoming;
+            if (incoming.request.reset)
+            {
+                DoReset(incoming.request.seed);
+            }
+            actions.SetAction(incoming.request.action);
+        }
+
+        private void FixedUpdate()
+        {
+            if (!pending.HasValue)
+            {
+                return;
+            }
+
+            Incoming incoming = pending.Value;
+            BridgeRequest request = incoming.request;
+            rewards.ComputeStep();
+            episodeSteps++;
+
+            bool caught = validator != null && validator.Success;
+            bool unsafe = validator != null && validator.UnsafeContact;
+            bool crashed = validator != null && validator.LastFailureReason == "crash";
+            bool terminated = caught || unsafe || crashed;
+            bool truncated = episodeSteps >= episodeConfig.maxEpisodeSteps;
+            string reason = caught ? "catch_validated"
+                : unsafe ? "unsafe_tower_contact"
+                : crashed ? "crash"
+                : truncated ? "timeout" : string.Empty;
+
+            if (reason.Length > 0 && !terminalApplied)
+            {
+                rewards.ApplyTerminal(reason);
+                terminalApplied = true;
+            }
+
+            BridgeResponse response = new BridgeResponse
+            {
+                episode_id = request.episode_id,
+                step_index = request.step_index,
+                observation = observations.Build(),
+                reward = rewards.StepReward + (terminalApplied ? rewards.TerminalReward : 0f),
+                terminated = terminated,
+                truncated = truncated,
+                info = BuildInfo(reason)
+            };
+
+            byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(response));
+            sender.Send(bytes, bytes.Length, incoming.endpoint);
+            pending = null;
+        }
+
+        private BridgeInfo BuildInfo(string reason)
+        {
+            CatchResult result = validator != null ? validator.LastResult : new CatchResult();
+            return new BridgeInfo
+            {
+                catch_success = validator != null && validator.Success,
+                position_error = result.positionError,
+                relative_velocity = result.relativeVelocity,
+                orientation_error = result.orientationErrorDegrees,
+                fuel_used = simulation.config.propellantMass - rocket.FuelRemaining,
+                termination_reason = reason,
+                reward_progress = rewards.ProgressReward,
+                reward_alignment = rewards.HorizontalReward,
+                reward_orientation = rewards.OrientationReward,
+                reward_velocity = rewards.VelocityReward,
+                reward_fuel = rewards.FuelReward,
+                reward_time = rewards.TimeReward,
+                reward_terminal = rewards.TerminalReward,
+                episode_reward = rewards.EpisodeReward
+            };
+        }
+
+        private void DoReset(int seed)
+        {
+            episodeSteps = 0;
+            terminalApplied = false;
+            episodeId = seed;
+            UnityEngine.Random.InitState(seed);
+            if (wind != null)
+            {
+                wind.SetSeed(seed);
+            }
+            simulation.ResetEpisode();
+            rewards.Reset();
+            actions.Reset();
+        }
+
+        private void ListenLoop()
+        {
+            IPEndPoint remote = new IPEndPoint(IPAddress.Any, 0);
+            while (running)
+            {
+                try
+                {
+                    byte[] data = listener.Receive(ref remote);
+                    BridgeRequest request = JsonUtility.FromJson<BridgeRequest>(
+                        Encoding.UTF8.GetString(data));
+                    if (request == null || request.action == null || request.action.Length < 6)
+                    {
+                        continue;
+                    }
+                    queue.Enqueue(new Incoming
+                    {
+                        request = request,
+                        endpoint = new IPEndPoint(remote.Address, remote.Port)
+                    });
+                }
+                catch (SocketException)
+                {
+                    if (!running)
+                    {
+                        break;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[Chopstick] malformed bridge packet: " + exception.Message);
+                }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            running = false;
+            if (listener != null)
+            {
+                listener.Close();
+            }
+            if (sender != null)
+            {
+                sender.Close();
+            }
+            if (listenerThread != null && listenerThread.IsAlive)
+            {
+                listenerThread.Join(200);
+            }
+        }
+    }
+}

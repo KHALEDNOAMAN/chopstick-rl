@@ -138,6 +138,11 @@ presentation differs. Training does not depend on the visualization scene.
 
 ## Integration tests (Phase 5)
 
+Implemented: `python/tests/integration/test_unity_bridge.py` starts a local UDP
+mock server speaking the same JSON protocol as `ChopstickBridge.cs` and verifies
+reset, step, timeout handling, the Gymnasium wrapper and discrete action mapping.
+A Unity-Editor-in-the-loop run is still required before reporting real results.
+
 1. Reset returns the documented observation shape and finite values.
 2. A zero action produces the documented gravity response.
 3. Full throttle produces upward acceleration consistent with PHYSICS.md.

@@ -14,7 +14,12 @@ namespace Chopstick.Environment
         public void Configure(RocketPhysicsConfig physicsConfig)
         {
             config = physicsConfig;
-            noiseOffset = config.windSeed * 0.017f;
+            SetSeed(config.windSeed);
+        }
+
+        public void SetSeed(int seed)
+        {
+            noiseOffset = seed * 0.017f;
         }
 
         public Vector3 Sample(float time)
