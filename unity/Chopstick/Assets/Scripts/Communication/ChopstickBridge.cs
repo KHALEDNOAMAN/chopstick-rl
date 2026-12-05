@@ -11,6 +11,7 @@ using System.Threading;
 using UnityEngine;
 using Chopstick.Catching;
 using Chopstick.Environment;
+using Chopstick.Physics;
 
 namespace Chopstick.Communication
 {
@@ -115,12 +116,12 @@ namespace Chopstick.Communication
             episodeSteps++;
 
             bool caught = validator != null && validator.Success;
-            bool unsafe = validator != null && validator.UnsafeContact;
+            bool unsafeContact = validator != null && validator.UnsafeContact;
             bool crashed = validator != null && validator.LastFailureReason == "crash";
-            bool terminated = caught || unsafe || crashed;
+            bool terminated = caught || unsafeContact || crashed;
             bool truncated = episodeSteps >= episodeConfig.maxEpisodeSteps;
             string reason = caught ? "catch_validated"
-                : unsafe ? "unsafe_tower_contact"
+                : unsafeContact ? "unsafe_tower_contact"
                 : crashed ? "crash"
                 : truncated ? "timeout" : string.Empty;
 
