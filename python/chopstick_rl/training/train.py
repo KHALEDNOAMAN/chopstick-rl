@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import torch
 import yaml
 from torch.utils.tensorboard import SummaryWriter
 
@@ -59,6 +60,11 @@ def make_agent(name: str, observation_dim: int, config: dict[str, Any], device: 
     """Instantiate the requested algorithm."""
     if name not in AGENTS:
         raise ValueError(f"unknown algorithm: {name}; choose from {sorted(AGENTS)}")
+    selected = torch.device(device)
+    if selected.type == "xpu" and not torch.xpu.is_available():
+        raise RuntimeError("--device xpu requested but torch.xpu.is_available() is False")
+    if selected.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("--device cuda requested but torch.cuda.is_available() is False")
     return AGENTS[name](observation_dim, config.get("algorithm", {}), device=device)
 
 

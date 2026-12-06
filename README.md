@@ -116,6 +116,23 @@ python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 Add `--use-mock` for a smoke run without Unity, `--eval` for deterministic
 evaluation, `--resume` to continue from a checkpoint, and `--seed` for repeats.
 
+### Intel XPU / remote Unity
+
+For an Intel GPU, create the XPU environment **outside OneDrive** (the repo venv
+is inside OneDrive and can hit reparse-point lock errors):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_xpu_env.ps1
+& "$env:USERPROFILE\chopstick-xpu-venv\Scripts\python.exe" -m chopstick_rl.training.train `
+  --algorithm ppo --config configs/local_remote.yaml --device xpu `
+  --episodes 100 --seed 42 --output-dir ../experiments/results/ppo_seed42
+```
+
+`configs/local_remote.yaml` sets `environment.unity_host` to the Unity laptop's
+LAN IP (gitignored via `local*.yaml`). Verify the link first with
+`scripts/check_bridge.py`. Never run `uv sync` on the XPU venv — it would restore
+the CPU-only torch build.
+
 ## Project status
 
 | Phase | Scope | Status |
