@@ -122,7 +122,7 @@ class MockUnityBridge:
         )
         caught, reason = evaluate_catch(measurement, self.criteria)
 
-        progress = 10.0 * (self.previous_distance - distance)
+        progress = 10.0 * (self.previous_distance - distance) / 100.0
         time_penalty = -0.01
         fuel_delta = max(0.0, self.previous_fuel - self.state.fuel)
         step_reward = progress - 0.0001 * fuel_delta + time_penalty

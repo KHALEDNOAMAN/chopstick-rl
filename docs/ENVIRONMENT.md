@@ -72,7 +72,7 @@ this step. The per-step reward is:
 
 $$
 \begin{aligned}
-r_t = {} & w_p (d_{t-1}-d_t) \\
+r_t = {} & w_p \frac{d_{t-1}-d_t}{s_p} \\
         &- w_h \frac{\lVert \mathbf p_t^{xy}-\mathbf p_{\text{target}}^{xy}\rVert}{s_p}
         - w_o \bigl(1-\cos\theta_t\bigr)
         - w_v \frac{\lVert \mathbf v_t-\mathbf v_{\text{target}}\rVert}{s_v} \\
@@ -112,6 +112,9 @@ or loss of control beyond a configurable threshold.
 
 `info` includes `catch_success`, `position_error`, `relative_velocity`,
 `orientation_error`, `fuel_used`, `termination_reason`, and the reward breakdown.
+`position_error`, `relative_velocity` and `orientation_error` are reported from
+the **live state on every step**; catch-only validator results replace them on
+success. This keeps comparison metrics meaningful for failed episodes too.
 
 Phase 4 implements the validator in `Scripts/Catching/CatchValidator.cs`. It
 checks arm-tip/hardpoint distance, vertical and horizontal alignment, tilt,

@@ -26,6 +26,7 @@ namespace Chopstick.Environment
         public float AngularReward { get; private set; }
         public float FuelReward { get; private set; }
         public float TimeReward { get; private set; }
+        public float LastDistance { get; private set; }
 
         public void Configure(
             EpisodeConfig episodeConfig,
@@ -56,6 +57,7 @@ namespace Chopstick.Environment
                 return;
             }
             previousDistance = Vector3.Distance(PinPosition(), targetCenter);
+            LastDistance = previousDistance;
             previousFuel = rocket != null ? rocket.FuelRemaining : 0f;
         }
 
@@ -73,7 +75,8 @@ namespace Chopstick.Environment
             float fuel = rocket != null ? rocket.FuelRemaining : 0f;
             float fuelDelta = Mathf.Max(0f, previousFuel - fuel);
 
-            ProgressReward = config.progressWeight * (previousDistance - distance);
+            ProgressReward = config.progressWeight * (previousDistance - distance)
+                / config.positionScale;
             Vector2 offset = new Vector2(
                 rocket.transform.position.x - targetCenter.x,
                 rocket.transform.position.z - targetCenter.z);
@@ -85,6 +88,7 @@ namespace Chopstick.Environment
             TimeReward = -config.timePenalty;
 
             previousDistance = distance;
+            LastDistance = distance;
             previousFuel = fuel;
             StepReward = ProgressReward + HorizontalReward + OrientationReward
                 + VelocityReward + AngularReward + FuelReward + TimeReward;

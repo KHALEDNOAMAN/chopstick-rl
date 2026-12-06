@@ -171,12 +171,17 @@ namespace Chopstick.Communication
         private BridgeInfo BuildInfo(string reason)
         {
             CatchResult result = validator != null ? validator.LastResult : new CatchResult();
+            bool caught = validator != null && validator.Success;
+            Rigidbody rocketBody = rocket != null ? rocket.GetComponent<Rigidbody>() : null;
+            float liveSpeed = rocketBody != null ? rocketBody.linearVelocity.magnitude : 0f;
+            float liveTilt = rocket != null
+                ? Vector3.Angle(rocket.transform.up, Vector3.up) : 0f;
             return new BridgeInfo
             {
-                catch_success = validator != null && validator.Success,
-                position_error = result.positionError,
-                relative_velocity = result.relativeVelocity,
-                orientation_error = result.orientationErrorDegrees,
+                catch_success = caught,
+                position_error = caught ? result.positionError : rewards.LastDistance,
+                relative_velocity = caught ? result.relativeVelocity : liveSpeed,
+                orientation_error = caught ? result.orientationErrorDegrees : liveTilt,
                 fuel_used = simulation.config.propellantMass - rocket.FuelRemaining,
                 termination_reason = reason,
                 reward_progress = rewards.ProgressReward,
