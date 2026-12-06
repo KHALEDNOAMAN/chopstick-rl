@@ -26,9 +26,20 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="YAML with environment.unity_host/port (defaults to local_remote.yaml if present)",
+    )
     args = parser.parse_args()
 
-    config = yaml.safe_load((ROOT / "python" / "configs" / "base.yaml").read_text(encoding="utf-8"))
+    config_path = Path(args.config) if args.config else None
+    if config_path is None:
+        local = ROOT / "python" / "configs" / "local_remote.yaml"
+        config_path = (
+            local if local.is_file() else ROOT / "python" / "configs" / "base.yaml"
+        )
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     environment = config.get("environment", {})
     host = args.host or environment.get("unity_host", "127.0.0.1")
     port = args.port or int(environment.get("unity_port", 55001))
