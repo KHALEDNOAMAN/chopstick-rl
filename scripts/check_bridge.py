@@ -14,7 +14,6 @@ import argparse
 from pathlib import Path
 
 import yaml
-
 from chopstick_rl.environment.unity_bridge import BridgeConfig, BridgeTimeoutError, UnityBridge
 
 ROOT = Path(__file__).resolve().parents[1]
