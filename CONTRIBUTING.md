@@ -11,8 +11,19 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Start by running it
 
 Read the [README](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-before you change code. Run the mock training loop and, if you can, open the
-Unity scene. Write down what breaks, what confuses you, and what is slow.
+before you change code. Run one mock episode and, if you can, open the Unity
+scene. Write down what breaks, what confuses you, and what is slow.
+
+```bash
+cd python
+.venv/bin/python -m chopstick_rl.training.train \
+  --algorithm ppo --config configs/ppo.yaml \
+  --use-mock --episodes 1 --output-dir /tmp/chopstick-smoke
+```
+
+The mock server speaks the Unity protocol without the editor. A mock run checks
+the training loop and logging. It does not prove that the policy learned the
+Unity task.
 
 Then look at the [`help wanted`](https://github.com/darshi1337/chopstick-rl/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
 and [`good first issue`](https://github.com/darshi1337/chopstick-rl/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
