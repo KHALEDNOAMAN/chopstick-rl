@@ -60,7 +60,7 @@ packets can be discarded.
 The bridge is intentionally **not** built on `mlagents-envs`:
 
 - `mlagents-envs` pins `numpy<1.24`, which is incompatible with the
-  `torch==2.8.0` / `numpy==2.x` stack used for independent algorithm code.
+  PyTorch 2.x / `numpy==2.x` stack used for independent algorithm code.
 - Our observation and action spaces are fixed and numeric; we do not need the
   ML-Agents trainer, curriculum, or side-channel machinery.
 - A small owned protocol keeps the seven algorithms on exactly the same

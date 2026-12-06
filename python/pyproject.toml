@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 # NOTE: mlagents-envs is intentionally NOT a dependency. Its releases pin
-# numpy<1.24, which is incompatible with the PyTorch 2.8 / numpy 2.x stack used
+# numpy<1.24, which is incompatible with the PyTorch 2.x / numpy 2.x stack used
 # by the independent algorithm implementations. The Unity<->Python bridge is a
 # small custom UDP/JSON protocol owned by this project; see docs/ARCHITECTURE.md.
 

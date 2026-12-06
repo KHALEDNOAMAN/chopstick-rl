@@ -69,7 +69,7 @@ chopstick-rl/
 ML-Agents 4.x officially supports Python 3.10.1-3.10.12. We provision Python
 3.10.12 through uv rather than changing the system interpreter. The Python
 bridge does **not** depend on `mlagents-envs`, because that package pins
-`numpy<1.24` and conflicts with the PyTorch 2.8 / numpy 2.x algorithm stack.
+`numpy<1.24` and conflicts with the PyTorch 2.x / numpy 2.x algorithm stack.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#unity--python-bridge).
 
 ## Quick start
