@@ -110,3 +110,26 @@ Pass `--output-dir` and check that the path is writable. Run artifacts under
 
 Check the seed, the Python version, the PyTorch build, the Unity version and the
 device. CPU and GPU math can differ. Report the full environment with the result.
+
+## Repository automation
+
+### A `pull_request_target` workflow fails at startup with no jobs
+
+Public repositories block `pull_request_target` by default. Open **Settings >
+Actions > Policies** and check that an active policy allows the event for the
+workflow file. CHOPSTICK has a policy for `labeler.yml`, `star-gate.yml` and
+`welcome.yml`. A blocked run creates no job log, so the run page annotation is
+the only clue.
+
+### Changelog Sync or Contributors Sync skips with a notice
+
+The `SYNC_TOKEN` secret is missing. Create a fine-grained PAT with Contents and
+Pull requests write access for this repository, then add it under **Settings >
+Secrets and variables > Actions**. The workflows skip on purpose so forks and
+fresh clones do not fail.
+
+### The star gate is red on a pull request
+
+The PR author has not starred the repository. Star it, then push a commit or
+close and reopen the PR. Bot accounts are exempt. This is a policy check, not a
+test failure.

@@ -170,6 +170,10 @@ missing, the job posts a notice and skips instead of failing. Add it under
 Branch protection on `main` requires the CI jobs, CodeQL, the Gitleaks scan,
 dependency review and the star gate before a PR can merge.
 
+Public repositories must allow `pull_request_target` in an Actions event policy.
+This repository has an active policy scoped to `labeler.yml`, `star-gate.yml`
+and `welcome.yml`. Without it, those runs fail at startup with no jobs.
+
 ## Where to ask
 
 Use [Q&A discussions](https://github.com/darshi1337/chopstick-rl/discussions/categories/q-a)
