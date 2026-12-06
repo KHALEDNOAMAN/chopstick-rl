@@ -1,0 +1,64 @@
+# Path-to-label map for the Labeler workflow (actions/labeler v7 object
+# syntax). Keep this in sync with the labels that exist in the repo.
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["**/*.md", "docs/**"]
+
+python:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "python/**"
+          - "ruff.toml"
+
+unity:
+  - changed-files:
+      - any-glob-to-any-file: ["unity/**"]
+
+blender:
+  - changed-files:
+      - any-glob-to-any-file: ["blender/**"]
+
+assets:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "blender/**"
+          - "unity/Chopstick/Assets/Models/**"
+          - "unity/Chopstick/Assets/Textures/**"
+          - "unity/Chopstick/Assets/Materials/**"
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "python/tests/**"
+          - "scripts/check_*.py"
+          - "scripts/verify_assets.py"
+
+training:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "python/chopstick_rl/training/**"
+          - "python/chopstick_rl/algorithms/**"
+          - "python/configs/**"
+          - "experiments/**"
+
+environment:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "python/chopstick_rl/environment/**"
+          - "unity/Chopstick/Assets/Scripts/Communication/**"
+          - "unity/Chopstick/Assets/Scripts/Environment/**"
+          - "docs/ENVIRONMENT.md"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "python/pyproject.toml"
+          - "python/uv.lock"
+          - ".github/dependabot.yml"
+
+github_actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/**"
+          - ".github/labeler.yml"
+          - "scripts/**"

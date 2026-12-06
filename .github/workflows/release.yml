@@ -1,0 +1,54 @@
+name: Release
+
+# Builds the Python wheel and sdist on a version tag, then creates a GitHub
+# release with generated notes. Tag the commit first:
+#   git tag v0.1.0
+#   git push origin v0.1.0
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No dependency cache here: a release job publishes artifacts, so it
+      # must not trust a cache that another workflow could write.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install Python 3.10.12
+        run: uv python install 3.10.12
+
+      - name: Install locked dependencies
+        run: uv sync --frozen --project python
+
+      - name: Run the test suite
+        run: uv run --project python pytest python/tests -q
+
+      - name: Build the wheel and sdist
+        run: uv build --project python
+
+      - name: List the artifacts
+        run: ls -l python/dist
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" python/dist/* --generate-notes --verify-tag

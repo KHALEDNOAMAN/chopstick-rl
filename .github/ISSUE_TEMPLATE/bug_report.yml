@@ -1,0 +1,131 @@
+name: Bug report
+description: Report something that is not working
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Use this form for a reproducible defect. For setup
+        questions, use [Q&A discussions](https://github.com/darshi1337/chopstick-rl/discussions/categories/q-a).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the project is affected?
+      options:
+        - Python environment or bridge
+        - Training loop
+        - Evaluation or plots
+        - Unity physics or control
+        - Unity catching logic
+        - Unity scene or editor tooling
+        - Blender model or generated asset
+        - Documentation
+        - CI or developer tooling
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: bug
+    attributes:
+      label: Describe the bug
+      description: What is wrong? Include the exact error text if there is one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest set of steps that shows the problem.
+      placeholder: |
+        1. Run ...
+        2. Open ...
+        3. See ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: input
+    id: command
+    attributes:
+      label: Command or scene
+      description: The command you ran, or the Unity scene and Play mode state.
+      placeholder: python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
+
+  - type: markdown
+    attributes:
+      value: |
+        ## Environment
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, Ubuntu 24.04, Fedora 45, macOS 15
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python and PyTorch version
+      description: Run `python -c "import sys, torch; print(sys.version); print(torch.__version__)"`.
+      placeholder: 3.10.12, 2.8.0+cpu
+    validations:
+      required: true
+
+  - type: input
+    id: unity
+    attributes:
+      label: Unity version
+      description: Leave empty if Unity is not involved.
+      placeholder: 6000.3.29f1
+
+  - type: input
+    id: blender
+    attributes:
+      label: Blender version
+      description: Leave empty if Blender is not involved.
+      placeholder: 4.5.17 LTS
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device or mode
+      options:
+        - CPU
+        - CUDA GPU
+        - Intel XPU
+        - Mock Unity server
+        - Live Unity bridge
+        - Not applicable
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and stack trace
+      description: Paste the traceback or the Unity Console error. Remove local secrets and private paths.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and did not find a duplicate.
+          required: true
+        - label: I removed local config values, tokens and private paths from the report.
+          required: true

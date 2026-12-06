@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# CI only reads the repo. Keep the token read-only instead of inheriting the
+# repository default.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Python and repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+
+      - name: Install Python 3.10.12
+        run: uv python install 3.10.12
+
+      - name: Install locked dependencies
+        run: uv sync --frozen --project python
+
+      - name: Ruff lint
+        run: uv run --project python ruff check .
+
+      - name: Pytest (unit + mock bridge integration)
+        run: uv run --project python pytest python/tests -q
+
+      - name: C# structural check
+        run: uv run --project python python scripts/check_csharp_syntax.py
+
+      - name: Foundation check
+        run: uv run --project python python scripts/verify_setup.py
+
+      - name: Reject tracked local configs and run output
+        run: |
+          tracked=$(git ls-files)
+          if printf '%s\n' "$tracked" \
+            | grep -E '^(python/configs/local.*\.yaml|python/configs/runs/|runs/|experiments/results/)' \
+            | grep -v '^experiments/results/\.gitkeep$'; then
+            echo "::error::Local configs or run output are tracked. Remove them from git."
+            exit 1
+          fi
+          echo "No local configs or run output are tracked."
+
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        uses: reviewdog/action-actionlint@ae857e78c1b42b3d0a49637181b09d3d56d402b4 # v1.84.1
+        with:
+          fail_level: error
+
+      - name: zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows
+          config: zizmor.yml
+          online-audits: false
+          advanced-security: false
+          annotations: true

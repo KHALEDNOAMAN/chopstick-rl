@@ -1,0 +1,50 @@
+name: Scorecard supply-chain security
+
+# OpenSSF Scorecard rates the repository's supply-chain hygiene. Runs weekly,
+# on pushes to main, and when branch protection changes.
+
+on:
+  branch_protection_rule:
+  schedule:
+    - cron: "30 1 * * 0"
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: scorecard
+  cancel-in-progress: false
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Run Scorecard analysis
+        # Deliberately tag-pinned, not SHA-pinned: scorecard.dev's publish
+        # verification rejects raw SHAs as "imposter commits" and then no
+        # results reach the public API. This is the one sanctioned exception;
+        # everything else stays SHA-pinned.
+        uses: ossf/scorecard-action@v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload the SARIF result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: scorecard-results
+          path: results.sarif
+          retention-days: 14

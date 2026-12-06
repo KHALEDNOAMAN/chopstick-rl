@@ -1,0 +1,107 @@
+# Contributor Covenant Code of Conduct
+
+## Our Pledge
+
+We, as members, contributors and leaders, promise a safe community for all. No
+one will face harassment for age, size, disability, ethnicity, sex, gender
+identity, experience or education. The same rule covers financial status,
+nationality, appearance, race, caste, color, religion and sexual orientation.
+
+We agree to act and speak in ways that make our community open, welcoming,
+diverse, inclusive and healthy.
+
+## Our Standards
+
+Here is what we expect:
+
+- Be kind and understanding to others.
+- Respect different opinions and experiences.
+- Give feedback politely and accept it well.
+- Take responsibility for your actions, apologize when you make a mistake, and
+  learn from it.
+- Think about what is best for the whole community.
+
+Here is what we do not allow:
+
+- Sexual language or images, or unwanted advances.
+- Trolling, insults, or personal and political attacks.
+- Harassment in public or in private.
+- Sharing someone's private information, such as an email address, without
+  permission.
+- Any behavior that seems inappropriate in a professional setting.
+
+## Enforcement Responsibilities
+
+Community leaders are responsible for following these standards and taking
+action when needed. They can remove, edit or reject contributions that do not
+align with this Code of Conduct. They will explain their decisions clearly.
+
+Community leaders can remove, edit or reject comments, commits, code, wiki
+edits, issues and other contributions that do not align with this Code of
+Conduct.
+
+## Scope
+
+This Code of Conduct applies everywhere in our community. It also applies when
+someone speaks for our community in public. For example, the person uses an
+official email address, posts on social media, or joins an event.
+
+## Enforcement
+
+If you see abusive behavior, report it to the community leaders at
+**annupamp1337@gmail.com**.
+
+We will review and investigate reports quickly and fairly. Community leaders
+must respect the privacy of anyone who reports an issue.
+
+## Enforcement Guidelines
+
+Here is how we handle problems:
+
+### 1. Correction
+
+**Problem:** Inappropriate language or behavior that is not welcome in our
+community.
+
+**Action:** A private warning from community leaders. The warning explains what
+was wrong and why it was not acceptable. They may ask for a public apology.
+
+### 2. Warning
+
+**Problem:** A single incident or a series of actions that break the rules.
+
+**Action:** A warning with consequences. You will not interact with the people
+involved, including asking community leaders for help. This can mean no
+interaction in our community spaces or on social media. Breaking these terms
+may lead to a temporary or permanent ban.
+
+### 3. Temporary Ban
+
+**Problem:** Serious behavior that breaks the rules, such as continuing
+inappropriate actions.
+
+**Action:** A ban from interacting with the community for a set time. You will
+not talk to anyone involved and you will not ask community leaders for help
+during this time. Breaking these terms may lead to a permanent ban.
+
+### 4. Permanent Ban
+
+**Problem:** Repeated rule breaking, harassment, or attacks on groups of people.
+
+**Action:** A permanent ban from all public interaction within our community.
+
+## Attribution
+
+The [Contributor Covenant][homepage], version 2.1, gives the base for this Code
+of Conduct. Find it at
+https://www.contributor-covenant.org/version/2/1/code_of_conduct.html.
+
+[Mozilla's code of conduct enforcement ladder][mozilla] inspired our
+guidelines.
+
+For questions about this Code of Conduct, see the FAQ at
+https://www.contributor-covenant.org/faq. Translations are available at
+https://www.contributor-covenant.org/translations.
+
+[homepage]: https://www.contributor-covenant.org
+[mozilla]: https://github.com/mozilla/inclusion

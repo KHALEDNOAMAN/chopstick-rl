@@ -1,0 +1,14 @@
+# Gitleaks config for CHOPSTICK.
+# Tests use localhost ports and generated values, not real credentials. Keep
+# the scan blocking and allowlist only known-safe fixture paths.
+
+title = "chopstick gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test fixtures and local-only bridge values, never real secrets"
+paths = [
+  '''python/tests/.*''',
+]

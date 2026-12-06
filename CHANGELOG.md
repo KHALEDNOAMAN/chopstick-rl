@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to CHOPSTICK are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-06
+
+### Added
+
+- Blender source models and generated FBX/texture assets for the Super
+  Heavy-class booster, Mechazilla-style tower and launch site.
+- Unity 6 project with rigid-body physics, engine, gimbal, RCS, fuel, wind,
+  scripted catch arms, catch validation and two generated scenes.
+- Gymnasium-style Python environment with a custom UDP bridge and a mock Unity
+  server for tests without the editor.
+- Independent PyTorch implementations of DQN, REINFORCE, GRPO, TRPO, PPO, PETS
+  and AlphaZero-style MCTS.
+- Common training, evaluation and plotting CLI with YAML configs, checkpoints,
+  CSV summaries and TensorBoard output.
+- PID baseline, comparison metrics, asset/build verification scripts and
+  project documentation.
+
+### Notes
+
+- Mock training and live bridge smoke tests pass. No real Unity training
+  results are claimed.
+- The default PyTorch build is CPU-only. CUDA and Intel XPU are optional.

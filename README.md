@@ -2,6 +2,14 @@
 
 **Teaching rockets how to come home.**
 
+[![CI](https://github.com/darshi1337/chopstick-rl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darshi1337/chopstick-rl/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)](python/pyproject.toml)
+
+[Contributing](CONTRIBUTING.md) | [Development guide](docs/DEVELOPMENT.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [Security](SECURITY.md) | [Support](SUPPORT.md) | [License](LICENSE)
+
 CHOPSTICK is a research project that simulates a SpaceX Super Heavy-class booster
 returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
@@ -162,6 +170,22 @@ fabricated.
 - [RL algorithms: mathematical foundations](docs/RL_ALGORITHMS.md)
 - [Environment contract](docs/ENVIRONMENT.md)
 - [Experiments and comparison methodology](docs/EXPERIMENTS.md)
+- [Development guide](docs/DEVELOPMENT.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Changelog](CHANGELOG.md)
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the
+workflow, the local checks and the review bar. Start with a
+[`good first issue`](https://github.com/darshi1337/chopstick-rl/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+or open a [Q&A discussion](https://github.com/darshi1337/chopstick-rl/discussions/categories/q-a)
+for setup help. Report security issues through [SECURITY.md](SECURITY.md), not
+in a public issue.
+
+## License
+
+CHOPSTICK is released under the [MIT License](LICENSE).
 
 ## Development rules
 

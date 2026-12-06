@@ -1,0 +1,68 @@
+name: Feature request
+description: Suggest a concrete change to CHOPSTICK
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change
+      description: Describe the change you want in one or two sentences.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What problem does it solve? What do you do today without it?
+    validations:
+      required: true
+
+  - type: textarea
+    id: done
+    attributes:
+      label: What it looks like when done
+      description: Describe the behavior you expect. For a training change, name the metric that should move.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the project would change?
+      options:
+        - Python environment or bridge
+        - Training loop
+        - Evaluation or plots
+        - RL algorithm
+        - Unity physics or control
+        - Unity catching logic
+        - Unity scene or editor tooling
+        - Blender model or generated asset
+        - Documentation
+        - CI or developer tooling
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in scope and what is not? A narrow request gets built faster than a broad one.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: willing
+    attributes:
+      label: Willing to build it?
+      description: If yes, a maintainer will scope it with you and point at the files involved. See [CONTRIBUTING.md](https://github.com/darshi1337/chopstick-rl/blob/main/CONTRIBUTING.md).
+      options:
+        - Yes, I want to write the patch
+        - Yes, with guidance
+        - No, just suggesting it
+    validations:
+      required: true
