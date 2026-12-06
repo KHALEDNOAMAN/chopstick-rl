@@ -20,6 +20,7 @@ uv.lock.bak
 experiments/results/**
 !experiments/results/.gitkeep
 python/configs/runs/
+python/configs/local*.yaml
 runs/
 *.onnx
 
