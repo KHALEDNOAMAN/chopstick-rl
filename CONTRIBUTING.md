@@ -150,6 +150,10 @@ A maintainer merges only after the checks pass. On your first PR, CI may wait
 for a maintainer to approve the run. A workflow that stays at "pending" is
 normal. It is not a failure of your patch.
 
+PRs also pass a star gate: the author must star the repository before the
+`Author starred the repo` check turns green. Bot accounts are exempt. If the
+check is red, star the repository, then push a commit or reopen the PR.
+
 ## Code style
 
 - Python uses 4-space indentation, type hints where they add clarity, and a
@@ -176,8 +180,7 @@ normal. It is not a failure of your patch.
 
 ## Commit messages
 
-The repository does not enforce a strict format. Commit subjects tend to follow
-a `type: summary` shape:
+Use a Conventional Commits subject:
 
 ```text
 fix: keep bridge step indexes monotonic
@@ -186,11 +189,13 @@ docs: explain CPU-only training
 test: cover discrete action mapping
 ```
 
-Use the body for details and the issue reference. Keep the subject short and in
-the imperative mood.
+The changelog sync reads `feat:`, `fix:`, `perf:` and `security:` commits. Other
+types are welcome but stay out of the changelog. Use the body for details and the
+issue reference. Keep the subject short and in the imperative mood.
 
-Do not edit `CHANGELOG.md` in a normal PR. Maintainers update it at release
-time. Describe the change in the PR text instead.
+Do not edit `CHANGELOG.md` in a normal PR. The `[Unreleased]` section is
+generated, and maintainers edit versioned sections at release time. Describe
+the change in the PR text instead.
 
 ## AI-assisted contributions
 

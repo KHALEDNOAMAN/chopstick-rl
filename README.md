@@ -193,3 +193,13 @@ We keep physics and RL independent, pin hyperparameters in YAML, use type hints,
 test what exists, and never present unverified results as working. Physics is an
 approximation inspired by a Super Heavy-class booster, **not** a reproduction of
 SpaceX's proprietary flight model.
+
+## Contributors
+
+Thanks to everyone who has contributed.
+
+<!-- contributors:start -->
+<p>
+  <a href="https://github.com/darshi1337"><img src="https://github.com/darshi1337.png?size=100" width="50" alt="darshi1337" /></a>
+</p>
+<!-- contributors:end -->
