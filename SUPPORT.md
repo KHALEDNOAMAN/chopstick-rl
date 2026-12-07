@@ -8,8 +8,8 @@ yet belong there. You will get an answer faster than by opening an issue.
 
 Read the relevant guide first:
 
-- [README](README.md) for install, training and remote Unity setup
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the repository map and test layers
+- [README](README.md) for the project overview and documentation map
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup, the repository map and test layers
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the Unity/Python design
 - [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) for the observation and action contract
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for common failures

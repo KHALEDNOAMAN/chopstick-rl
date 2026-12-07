@@ -38,6 +38,26 @@ uv sync --project python
 The environment lives in `python/.venv` and is ignored by git. Python 3.12.14 is
 pinned in `python/.python-version`.
 
+## Remote Unity and Intel XPU
+
+Unity runs on its own machine; Python reaches it over UDP. Set
+`environment.unity_host` and `environment.unity_port` in a local config such as
+`python/configs/local_remote.yaml` (gitignored via `local*.yaml`), then run
+`scripts/check_bridge.py` before training.
+
+For an Intel GPU, create the XPU environment outside OneDrive because the repo
+venv can hit reparse-point lock errors there:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_xpu_env.ps1
+& "$env:USERPROFILE\chopstick-xpu-venv\Scripts\python.exe" -m chopstick_rl.training.train `
+  --algorithm ppo --config configs/local_remote.yaml --device xpu `
+  --episodes 100 --seed 42 --output-dir ../experiments/results/ppo_seed42
+```
+
+Never run `uv sync` inside the XPU environment: it would restore the CPU-only
+PyTorch build.
+
 ## Repository map
 
 | Path | Contents | Usual change |

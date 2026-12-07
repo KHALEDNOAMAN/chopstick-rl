@@ -8,253 +8,101 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](python/pyproject.toml)
 
-[Contributing](CONTRIBUTING.md) | [Development guide](docs/DEVELOPMENT.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [Security](SECURITY.md) | [Support](SUPPORT.md) | [License](LICENSE)
+[Contributing](CONTRIBUTING.md) | [Development](docs/DEVELOPMENT.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [Security](SECURITY.md) | [Support](SUPPORT.md) | [License](LICENSE)
 
-CHOPSTICK is a research project that simulates a SpaceX Super Heavy-class booster
-returning to a Mechazilla-style launch tower, and uses that single shared
-environment to implement, train, evaluate and compare seven reinforcement
-learning algorithms.
+A Gymnasium environment for landing a SpaceX Super Heavy-class booster on a
+Mechazilla-style catch tower. The physics run in Unity 6; the agent can be
+anything that speaks the Gymnasium API.
 
-> **Status: all seven phases implemented.** C# physics, control, catching and a
-> UDP bridge; a tested Gymnasium environment; seven independent PyTorch
-> algorithms; and a common training/experiment CLI with plots and a PID baseline.
-> Unity 6000.3.29f1 compiled the previous build cleanly, both scenes built, and a
-> live play-mode UDP round-trip passed with the earlier 33-float/6-action
-> contract. The grid-fin extension (8 actions, 36 observations) still needs its
-> Unity compile and live round-trip checked. **No real Unity training results are
-> claimed yet.** See [Project status](#project-status).
+## Why CHOPSTICK
 
-## Goals
+- **Bring your own agent.** Stable-Baselines3, CleanRL, a custom PyTorch policy
+  or your own loop all work through the standard spaces and five-value `step`.
+- **One shared environment.** Physics, rewards and catch rules live in Unity, so
+  every learner faces the same task.
+- **Seven reference learners.** DQN, PPO, TRPO, GRPO, REINFORCE, PETS and
+  AlphaZero-inspired MCTS, each implemented independently in PyTorch.
+- **No Unity required to start.** A reference dynamics model lets you test an
+  agent before connecting the editor.
+- **Reproducible experiments.** A common trainer, multi-seed runs, a PID
+  baseline, metrics and comparison plots.
 
-- A detailed 3D booster and catch tower, modelled in Blender and rendered in Unity 6.
-- A physically simulated, configurable rocket dynamics model in C# / Unity PhysX.
-- A Gymnasium-style Python environment with a documented observation, action and
-  reward contract, shared by every algorithm.
-- **Independent PyTorch implementations** of DQN, REINFORCE, GRPO, TRPO, PPO,
-  PETS and AlphaZero-inspired MCTS — not wrappers around Stable-Baselines3,
-  CleanRL or the ML-Agents trainers.
-- Reproducible, multi-seed experiments with a PID baseline and honest accounting
-  of real environment steps versus model/search steps.
+## Environment at a glance
 
-## Repository layout
+| Item | Value |
+|---|---|
+| Interface | Gymnasium 1.x: `reset`, `step`, `render`, `close` |
+| Observation | 36 floats |
+| Action | 8 continuous channels, or 6561 discrete grid actions |
+| Simulation | Unity 6 / PhysX with a C# UDP bridge |
+| Python | 3.11 or 3.12, with PyTorch reference agents included |
 
-```
-chopstick-rl/
-├── unity/Chopstick/          Unity 6 project skeleton (Assets/, Packages/, ProjectSettings/)
-├── blender/                  Blender source files: rocket/, tower/, environment/
-├── python/
-│   ├── chopstick/            public API facade (import chopstick, make)
-│   ├── chopstick_rl/         implementation package
-│   │   ├── environment/      Gymnasium env + Unity bridge          (Phase 5)
-│   │   ├── algorithms/       dqn, reinforce, grpo, trpo, ppo, pets, alphazero (Phase 6)
-│   │   ├── networks/         shared PyTorch modules                (Phase 6)
-│   │   ├── training/         common train CLI                      (Phase 6)
-│   │   ├── evaluation/       comparison and metrics                (Phase 7)
-│   │   ├── utilities/        seeding, config, logging
-│   │   └── visualization/    TensorBoard / Matplotlib reporting    (Phase 7)
-│   ├── configs/              YAML hyperparameters
-│   ├── examples/             random episode + custom agent
-│   └── tests/                unit + Unity communication integration tests
-├── experiments/              configurations/ and results/
-├── docs/                     ARCHITECTURE, API, PHYSICS, RL_ALGORITHMS, ENVIRONMENT
-├── scripts/                  developer utilities
-└── pyproject.toml (in python/)
-```
+## Project layout
 
-## Prerequisites
-
-| Tool | Required version | Notes |
-|---|---|---|
-| Unity Editor | 6000.3.29f1 (Unity 6.3 LTS) | Installed locally; install via Unity Hub elsewhere |
-| Blender | 4.x or newer recommended | Installed locally (4.5.17 LTS); needed to rebuild assets |
-| Python | 3.11 or 3.12 (`3.12.14` project-local, managed by uv) | System Python is left untouched |
-| uv | >= 0.4 | Already installed in this session |
-
-We provision Python 3.12.14 through uv rather than changing the system
-interpreter. The Python bridge does **not** depend on `mlagents-envs`, because
-that package pins Python 3.10 and `numpy<1.24`, which conflicts with the
-PyTorch 2.x / numpy 2.x algorithm stack.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#unity--python-bridge).
-
-## Quick start
-
-PowerShell (current session):
-
-```powershell
-# Install uv once (user site, does not change the system interpreter)
-python -m pip install --user uv
-
-# Provision the project interpreter and install locked dependencies
-& "$env:APPDATA\Python\Python313\Scripts\uv.exe" python install 3.12.14
-& "$env:APPDATA\Python\Python313\Scripts\uv.exe" sync --project python
-
-# Verify the foundation
-& python\.venv\Scripts\python.exe scripts\verify_setup.py
-& python\.venv\Scripts\python.exe -m pytest python\tests -q
-& python\.venv\Scripts\python.exe scripts\check_csharp_syntax.py
-```
-
-Fish shell (Fedora / Linux equivalent):
-
-```fish
-uv python install 3.12.14
-uv sync --project python
-python/.venv/bin/python scripts/verify_setup.py
-python/.venv/bin/python -m pytest python/tests -q
-```
-
-### Your first episode (no Unity needed)
-
-```python
-import chopstick
-
-env = chopstick.make("SuperHeavyCatch-v0", use_unity=False)
-try:
-    observation, info = env.reset(seed=42)
-    total_reward = 0.0
-    steps = 0
-    done = False
-    while not done:
-        action = env.action_space.sample()
-        observation, reward, terminated, truncated, info = env.step(action)
-        total_reward += reward
-        steps += 1
-        done = terminated or truncated
-    print("steps:", steps, "reward:", total_reward)
-finally:
-    env.close()
-```
-
-`use_unity=False` uses the in-process reference dynamics and catch validator, so
-the example runs without the editor. The same code with `use_unity=True` (the
-default) drives Unity once the Training scene is in Play Mode. Importing
-`chopstick` also registers the ID with Gymnasium, so
-`gymnasium.make("SuperHeavyCatch-v0", use_unity=False)` works after that import.
-
-Run the checked-in example:
-
-```powershell
-& python\.venv\Scripts\python.exe python\examples\random_episode.py
-```
-
-### Bring your own algorithm
-
-A custom agent only needs the standard spaces and the five-value `step()`;
-`chopstick_rl` does not need to be imported. See
-[`python/examples/custom_agent.py`](python/examples/custom_agent.py) and the
-[API guide](docs/API.md).
-
-Rebuild and verify the Phase 2 assets:
-
-```powershell
-& python\.venv\Scripts\python.exe scripts\build_assets.py `
-  --blender "$env:TEMP\chopstick-tools\blender-4.5.17-windows-x64\blender.exe"
-& python\.venv\Scripts\python.exe scripts\verify_assets.py
-```
-
-```fish
-python/.venv/bin/python scripts/build_assets.py --blender /path/to/blender
-python/.venv/bin/python scripts/verify_assets.py
-```
-
-In Unity 6, open `unity/Chopstick`, then run **Chopstick > 1. Setup Materials**
-and **Chopstick > 2. Build Training Scene / Build Visualization Scene**.
-
-Train an algorithm (from `python/`, with the project environment active):
-
-```bash
-python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
-```
-
-Add `--use-mock` for a smoke run without Unity, `--eval` for deterministic
-evaluation, `--resume` to continue from a checkpoint, and `--seed` for repeats.
-Each run writes the fully resolved config, provenance metadata, episode CSV,
-summary, TensorBoard logs and checkpoints. Build comparison tables and all four
-figures after the runs finish:
-
-```bash
-python -m chopstick_rl.evaluation.compare \
-  --runs ../experiments/results/ppo_seed1 ../experiments/results/ppo_seed2 \
-  --output-dir ../experiments/results/comparison
-```
-
-Add `--include-pid` to include the PID reference controller. No figure may show
-only the best run, and mock results are never presented as Unity results.
-
-### Intel XPU / remote Unity
-
-For an Intel GPU, create the XPU environment **outside OneDrive** (the repo venv
-is inside OneDrive and can hit reparse-point lock errors):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup_xpu_env.ps1
-& "$env:USERPROFILE\chopstick-xpu-venv\Scripts\python.exe" -m chopstick_rl.training.train `
-  --algorithm ppo --config configs/local_remote.yaml --device xpu `
-  --episodes 100 --seed 42 --output-dir ../experiments/results/ppo_seed42
-```
-
-`configs/local_remote.yaml` sets `environment.unity_host` to the Unity laptop's
-LAN IP (gitignored via `local*.yaml`). Verify the link first with
-`scripts/check_bridge.py`. Never run `uv sync` on the XPU venv — it would restore
-the CPU-only torch build.
-
-## Project status
-
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Foundation, tooling, docs | **Complete** |
-| 2 | Blender rocket / tower / environment models | **Implemented** (FBX regenerated with fin hinge pivots; Unity re-import pending) |
-| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (pre-grid-fin Unity compile + runtime smoke verified) |
-| 4 | Catching arms, hardpoints, catch validation | **Implemented** (scene/runtime wiring verified) |
-| 5 | Python environment + Unity bridge | **Implemented** (33-float round-trip verified; 36-float/8-action pending) |
-| 6 | Seven independent RL algorithms | **Implemented** (mock-validated) |
-| 7 | Experiments, comparison, visualization | **Implemented** (no results claimed) |
-
-Verified with Unity 6000.3.29f1 on the preceding build: batch compile with no
-errors, both scenes built, 491 renderers with materials assigned, expected
-cameras and one audio listener per scene, and a live play-mode UDP reset plus
-five-step round-trip through `ChopstickBridge`. The grid-fin extension adds
-four animated hinge pivots, an 8-channel action space, a 36-float observation
-(`observation_version` 2), and Python-side rejection of stale bridge builds; its
-Unity compile, re-import and live round-trip remain to be verified on the Fedora
-machine. The full physics acceptance matrix (hover, fuel burn, manual catch) is
-still listed in [docs/PHYSICS.md](docs/PHYSICS.md#validation-plan-phase-34).
-The generated scenes, materials and ScriptableObject configs are committed, so
-the project opens ready to play. No assets or training results have been
-fabricated.
+- `unity/Chopstick` — Unity 6 simulation, C# physics and bridge.
+- `blender` — source models for the booster, tower and launch site.
+- `python/chopstick` — public API facade.
+- `python/chopstick_rl` — environment, bridge, networks, trainer and evaluation.
+- `python/chopstick_rl/algorithms` — the seven reference learners.
+- `python/configs` — YAML hyperparameters.
+- `python/examples` — a random episode and a custom agent.
+- `docs` — API, environment, physics, algorithm and experiment guides.
+- `scripts` — setup, asset, bridge and syntax checks.
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Public API guide](docs/API.md)
-- [3D assets and modelling pipeline](docs/ASSETS.md)
-- [Physics model and assumptions](docs/PHYSICS.md)
-- [RL algorithms: mathematical foundations](docs/RL_ALGORITHMS.md)
-- [Environment contract](docs/ENVIRONMENT.md)
-- [Experiments and comparison methodology](docs/EXPERIMENTS.md)
-- [Development guide](docs/DEVELOPMENT.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Changelog](CHANGELOG.md)
+- **Use the environment:** [API guide](docs/API.md),
+  [environment contract](docs/ENVIRONMENT.md).
+- **Understand the design:** [architecture](docs/ARCHITECTURE.md),
+  [physics](docs/PHYSICS.md), [RL algorithms](docs/RL_ALGORITHMS.md).
+- **Run experiments:** [experiments guide](docs/EXPERIMENTS.md).
+- **Build and maintain:** [development guide](docs/DEVELOPMENT.md),
+  [3D assets](docs/ASSETS.md), [troubleshooting](docs/TROUBLESHOOTING.md).
+- **History:** [changelog](CHANGELOG.md).
+
+## Project status
+
+| Phase | Status |
+|---|---|
+| Foundation and tooling | Complete |
+| Blender assets | Implemented; Unity re-import pending |
+| Physics and manual control | Implemented; pre-grid-fin Unity run verified |
+| Catching arms and validation | Implemented; scene wiring verified |
+| Python environment and bridge | Implemented; live 36-float round-trip pending |
+| Seven RL algorithms | Implemented; mock-validated |
+| Experiments and comparison | Implemented; no Unity results claimed |
+
+Short version:
+
+- Python checks, mock training, all seven algorithm CLIs and the comparison
+  pipeline pass.
+- The pre-grid-fin Unity build compiled, built both scenes and completed a live
+  UDP reset plus five steps.
+- The grid-fin build still needs its Unity compile, asset re-import and live
+  36-float/8-action round-trip.
+- The full physics acceptance matrix (hover, fuel burn, manual catch) is still
+  pending.
+- Mock runs are smoke tests, not benchmarks. No Unity training result is claimed.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the
-workflow, the local checks and the review bar. Start with a
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, then
+pick a
 [`good first issue`](https://github.com/darshi1337/chopstick-rl/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-or open a [Q&A discussion](https://github.com/darshi1337/chopstick-rl/discussions/categories/q-a)
-for setup help. Report security issues through [SECURITY.md](SECURITY.md), not
-in a public issue.
+or ask in
+[Q&A](https://github.com/darshi1337/chopstick-rl/discussions/categories/q-a).
+Report security issues through [SECURITY.md](SECURITY.md), not in a public
+issue.
+
+## Ground rules
+
+Physics and RL stay independent. Hyperparameters live in YAML. Every claim is
+tested or clearly marked as pending. This is an approximation inspired by a
+Super Heavy-class booster, not a reproduction of SpaceX's flight model.
 
 ## License
 
-CHOPSTICK is released under the [MIT License](LICENSE).
-
-## Development rules
-
-We keep physics and RL independent, pin hyperparameters in YAML, use type hints,
-test what exists, and never present unverified results as working. Physics is an
-approximation inspired by a Super Heavy-class booster, **not** a reproduction of
-SpaceX's proprietary flight model.
+MIT. See [LICENSE](LICENSE).
 
 ## Contributors
 

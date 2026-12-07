@@ -2,9 +2,10 @@
 
 ## Design principles
 
-1. **One environment, seven learners.** The Unity simulation owns physics and the
-   catch rules. Every Python algorithm talks to the same observation/action
-   contract; no algorithm gets a private environment.
+1. **One environment, any learner.** The Unity simulation owns physics and the
+   catch rules. Every agent, including the seven bundled learners and any
+   external Gymnasium agent, talks to the same observation/action contract; no
+   algorithm gets a private environment.
 2. **Physics is independent of RL.** C# never imports learning code, and Python
    never reimplements the dynamics. The only shared artifact is the numeric
    observation/action schema.

@@ -69,7 +69,7 @@ uv sync --project python
 python/.venv/bin/python scripts/verify_setup.py
 ```
 
-Windows PowerShell commands are in the [README](README.md#quick-start). Use
+Windows PowerShell equivalents are in the [development guide](docs/DEVELOPMENT.md#local-setup). Use
 `python\.venv\Scripts\python.exe` in place of `python/.venv/bin/python`.
 
 You do **not** need a GPU. The locked PyTorch build is CPU-only. Tests, mock

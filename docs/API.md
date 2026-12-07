@@ -2,8 +2,9 @@
 
 This document is the public API contract for the environment. It is aimed at
 algorithm authors who should not need to know how the Unity simulation is
-built. The numerical observation/action layout lives in
-[ENVIRONMENT.md](ENVIRONMENT.md); physics assumptions live in
+built. The environment does not import the bundled learners; any
+Gymnasium-compatible agent can use it. The numerical observation/action layout
+lives in [ENVIRONMENT.md](ENVIRONMENT.md); physics assumptions live in
 [PHYSICS.md](PHYSICS.md).
 
 > **Status.** The public facade, Gymnasium registration, reset/step contract,

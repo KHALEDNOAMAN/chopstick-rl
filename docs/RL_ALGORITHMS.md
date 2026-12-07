@@ -10,6 +10,8 @@ Unity training has not been run here.
 All algorithms are implemented **independently in PyTorch**. We do not import
 complete implementations from Stable-Baselines3, CleanRL or Unity ML-Agents.
 Infrastructure libraries (NumPy, PyTorch, Gymnasium, TensorBoard, YAML) are fine.
+The seven learners are optional reference implementations; the environment
+accepts any Gymnasium-compatible agent.
 
 ## 1. Common interface
 
