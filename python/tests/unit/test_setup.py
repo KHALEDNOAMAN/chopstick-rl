@@ -5,14 +5,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import chopstick
 import chopstick_rl
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_package_imports() -> None:
-    """The installed package exposes its documented name."""
-    assert chopstick_rl.__doc__ == "CHOPSTICK reinforcement learning package."
+    """Both the public facade and the implementation package import."""
+    assert chopstick_rl.__doc__ is not None
+    assert "CHOPSTICK" in chopstick_rl.__doc__
+    assert chopstick.__version__
+    assert chopstick.ENV_ID == "SuperHeavyCatch-v0"
 
 
 def test_algorithm_packages_exist() -> None:

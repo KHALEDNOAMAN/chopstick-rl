@@ -33,7 +33,7 @@ requires = ["hatchling>=1.21"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["chopstick_rl"]
+packages = ["chopstick", "chopstick_rl"]
 
 # Use CPU-only PyTorch wheels from the official index. This keeps the isolated
 # environment small; no CUDA runtime is required for Phase 1.

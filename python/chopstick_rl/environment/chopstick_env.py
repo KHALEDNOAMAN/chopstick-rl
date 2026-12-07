@@ -33,9 +33,18 @@ def decode_discrete_action(index: int) -> np.ndarray:
 
 
 class ChopstickEnv(gym.Env):
-    """One episode of the shared booster-catching task."""
+    """One episode of the shared booster-catching task.
 
-    metadata: ClassVar[dict[str, Any]] = {"render_modes": []}
+    The environment is a thin policy-agnostic wrapper around Unity.  ``render``
+    is a Gymnasium compatibility hook: the human-rendered view is the Unity
+    application window, not a Python framebuffer.
+    """
+
+    metadata: ClassVar[dict[str, Any]] = {
+        "render_modes": ["human"],
+        "render_fps": 100,
+    }
+    supported_reset_options: ClassVar[tuple[str, ...]] = ()
 
     def __init__(
         self,
@@ -43,11 +52,25 @@ class ChopstickEnv(gym.Env):
         config: dict[str, Any] | None = None,
         use_unity: bool = True,
         bridge: Any | None = None,
+        render_mode: str | None = None,
     ) -> None:
         super().__init__()
         self.config = config or {}
         environment = self.config.get("environment", {})
         self.control_mode = environment.get("control_mode", "continuous")
+        self.observation_mode = environment.get("observation_mode", "numerical")
+        if self.observation_mode != "numerical":
+            raise ValueError(
+                "only observation_mode='numerical' is implemented; "
+                f"got {self.observation_mode!r}"
+            )
+        if render_mode is not None and render_mode not in self.metadata["render_modes"]:
+            raise ValueError(
+                f"unsupported render_mode {render_mode!r}; "
+                f"choose from {self.metadata['render_modes']} or None"
+            )
+        self.render_mode = render_mode
+        self._last_observation: np.ndarray | None = None
 
         self.observation_space = gym.spaces.Box(
             low=-10.0, high=10.0, shape=(OBSERVATION_SIZE,), dtype=np.float32
@@ -78,12 +101,28 @@ class ChopstickEnv(gym.Env):
     def reset(
         self, *, seed: int | None = None, options: dict[str, Any] | None = None
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        """Start a new episode with a reproducible seed."""
+        """Start a new episode with a reproducible seed.
+
+        ``options`` is part of the Gymnasium contract.  No per-episode overrides
+        are implemented yet, so only an empty mapping is accepted; unknown keys
+        fail loudly rather than being silently ignored.
+        """
+        if options is not None and not isinstance(options, dict):
+            raise TypeError("options must be a mapping or None")
+        options = options or {}
+        unknown = sorted(set(options) - set(self.supported_reset_options))
+        if unknown:
+            raise ValueError(
+                f"unsupported reset options: {unknown}; "
+                "this environment currently accepts no per-episode overrides"
+            )
         super().reset(seed=seed)
         chosen_seed = seed if seed is not None else int(self.np_random.integers(0, 2**31 - 1))
         response = self.bridge.reset(chosen_seed)
         self._validate(response)
-        return self._observation(response), dict(response["info"])
+        observation = self._observation(response)
+        self._last_observation = observation.copy()
+        return observation, dict(response["info"])
 
     def step(
         self, action: np.ndarray | list[float] | int
@@ -97,13 +136,34 @@ class ChopstickEnv(gym.Env):
                 raise ValueError(f"action must have shape ({ACTION_SIZE},)")
         response = self.bridge.step([float(value) for value in physical])
         self._validate(response)
+        observation = self._observation(response)
+        self._last_observation = observation.copy()
         return (
-            self._observation(response),
+            observation,
             float(response["reward"]),
             bool(response["terminated"]),
             bool(response["truncated"]),
             dict(response["info"]),
         )
+
+    def get_observation(self) -> np.ndarray:
+        """Return a copy of the most recent observation without stepping."""
+        if self._last_observation is None:
+            raise RuntimeError("reset() must be called before get_observation()")
+        return self._last_observation.copy()
+
+    def render(self) -> None:
+        """Compatibility hook for Gymnasium's rendering API.
+
+        Returns ``None`` because human rendering is owned by the Unity window.
+        This method exists so wrappers and tools can call the standard API
+        without pretending Python produces frames.
+        """
+        if self.render_mode not in (None, "human"):
+            raise ValueError(
+                f"unsupported render_mode {self.render_mode!r}; "
+                f"choose from {self.metadata['render_modes']} or None"
+            )
 
     def close(self) -> None:
         """Close the underlying bridge if it owns a socket."""

@@ -1,22 +1,35 @@
 # Environment contract
 
-The environment is specified here in Phase 1 and implemented in Phase 5. Every
-algorithm uses this exact contract; differences in action granularity are
+The environment contract was specified in Phase 1 and is implemented in Phase 5.
+Every algorithm uses this exact contract; differences in action granularity are
 documented in [RL_ALGORITHMS.md](RL_ALGORITHMS.md#2-action-space-differences).
+The public entry point and custom-agent guide are in [API.md](API.md).
 
 ## Gymnasium-style API
 
 ```python
+import chopstick
+
+env = chopstick.make("SuperHeavyCatch-v0", use_unity=False)
+# or: gymnasium.make("SuperHeavyCatch-v0") after importing chopstick
+
 class ChopstickEnv(gym.Env):
     observation_space: spaces.Box      # normalized float32 vector
     action_space: spaces.Box | spaces.Discrete
     def reset(self, *, seed=None, options=None) -> tuple[Obs, dict]
     def step(self, action) -> tuple[Obs, float, bool, bool, dict]
+    def get_observation(self) -> Obs
+    def render(self) -> None
+    def close(self) -> None
 ```
 
 `reset(seed=...)` must produce reproducible initial conditions in both Python
 and Unity. `info` contains diagnostics and the reward breakdown; it is required,
-not optional, because the comparison plots read from it.
+not optional, because the comparison plots read from it. `get_observation()`
+returns a copy of the latest observation without stepping, and `render()` is a
+compatibility hook because human rendering belongs to the Unity window. Only an
+empty `options` mapping is currently accepted; unknown per-episode overrides fail
+loudly.
 
 ## Observation space
 

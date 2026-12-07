@@ -28,6 +28,7 @@
 | `unity/Chopstick/Assets/Scripts/Communication/` | UDP bridge, message schema, episode reporting |
 | `unity/Chopstick/Assets/Models/{Rocket,Mechazilla,Environment}/` | Imported Blender assets |
 | `blender/{rocket,tower,environment}/` | Editable Blender source files |
+| `python/chopstick/` | Stable public facade: `make`, registration, version |
 | `python/chopstick_rl/environment/` | `ChopstickEnv` (Gymnasium API) and bridge client |
 | `python/chopstick_rl/algorithms/` | Seven independent PyTorch learners |
 | `python/chopstick_rl/networks/` | Shared MLP / distribution helpers |
@@ -35,6 +36,31 @@
 | `python/chopstick_rl/evaluation/` | Metrics, seeds, PID baseline, comparison tables |
 | `python/chopstick_rl/visualization/` | TensorBoard writers and Matplotlib figures |
 | `experiments/` | Configurations and immutable run outputs |
+
+## Public API layer
+
+`chopstick` is a thin facade over the implementation package:
+
+```
+import chopstick
+        |
+        +--> chopstick.make("SuperHeavyCatch-v0", ...) --> ChopstickEnv
+        |
+        +--> registration --> gymnasium.make(...) --> wrappers --> ChopstickEnv
+                                      |
+                                      v
+                    UnityBridge (UDP) or MockUnityBridge (reference)
+```
+
+`chopstick.make` returns the raw `ChopstickEnv` so its custom methods are not
+hidden by the Gymnasium wrapper stack. Callers that want Gymnasium's standard
+wrappers can use `gymnasium.make` after importing `chopstick`.
+
+Registration is centralised in
+`python/chopstick_rl/environment/registration.py`. Importing either
+`chopstick` or `chopstick_rl` registers `SuperHeavyCatch-v0` once, so the
+facade is not required for advanced users, but external algorithm authors get a
+small stable import surface. The environment never imports an algorithm.
 
 ## Data flow
 
@@ -66,15 +92,15 @@ The bridge is intentionally **not** built on `mlagents-envs`:
 - A small owned protocol keeps the seven algorithms on exactly the same
   contract and avoids silently inheriting someone else's PPO implementation.
 
-Protocol sketch (to be finalized in Phase 5, not implemented in Phase 1):
+Protocol (implemented in Phase 5):
 
 - Transport: UDP on `127.0.0.1:55001` (configurable port per worker).
 - Request: `{episode_id, step_index, action, reset, seed}`.
 - Response: `{episode_id, step_index, observation, reward, terminated, truncated, info}`.
 - Observations are float arrays normalized by documented constants; `info` carries
   catch diagnostics and component rewards.
-- Timeouts and checksums are required; a dropped packet must fail loudly, never
-  silently produce a zero reward.
+- Timeouts fail loudly, never silently producing a zero reward. Responses with a
+  stale `observation_version` are rejected with an actionable error.
 
 If the team later chooses to use the ML-Agents C# package, it can be added to
 `Packages/manifest.json`, but the Python learning stack stays independent.
@@ -104,7 +130,8 @@ Sample-efficiency plots always label which counter they use. See
 ## Currently implemented vs reserved
 
 Implemented in Phase 1: directory structure, dependency lock, config skeleton,
-verification script, documentation, package metadata.
+verification script, documentation, package metadata, and the public
+`chopstick` facade with Gymnasium registration and the first API contract tests.
 
 Implemented in Phase 2: procedural Blender sources and generated FBX/PNG assets
 (see [ASSETS.md](ASSETS.md)), plus Unity Editor scripts that create materials and
@@ -130,8 +157,10 @@ interface. Each has a smoke test using the mock environment.
 Implemented in Phase 7: `training/train.py`, seven YAML configs, episode CSV/
 TensorBoard logging, checkpoints, PID baseline, metrics and Matplotlib figures.
 
-The C# project compiles cleanly in Unity 6000.3.29f1, both scenes build, and a
-live play-mode UDP round-trip passes. **No real Unity training results are
+The C# project compiled cleanly in Unity 6000.3.29f1 and a live play-mode UDP
+round-trip passed on the preceding 33-float build. The grid-fin update (36-float
+observations, 8 actions) still needs its Unity compile, re-import and live
+round-trip verified on the Fedora machine. **No real Unity training results are
 reported yet**; algorithm smoke tests still use the mock environment.
 
 All Phase 1-7 module boundaries now contain implementations: Python algorithms,

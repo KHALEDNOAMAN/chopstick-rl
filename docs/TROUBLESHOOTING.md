@@ -25,6 +25,12 @@ The CPU environment has no Intel XPU support. Run
 `scripts/setup_xpu_env.ps1`, use the separate XPU environment, and do not run
 `uv sync` on it. `uv sync` would replace the XPU build with the CPU build.
 
+If an older XPU environment reports Python 3.10, it predates the project's
+Python 3.11-3.12 requirement. `uv venv` will not overwrite it: remove or rename
+`%USERPROFILE%\chopstick-xpu-venv`, then rerun the setup script (it requests
+Python 3.12.14). The environment can still run the current source and tests
+without reinstalling, but a fresh environment is required for future installs.
+
 ### `libcrypt.so.1` is missing on Fedora
 
 Fedora 45 does not ship `libcrypt.so.1` by default. Install the compatibility

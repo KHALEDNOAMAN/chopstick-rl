@@ -43,7 +43,8 @@ chopstick-rl/
 ├── unity/Chopstick/          Unity 6 project skeleton (Assets/, Packages/, ProjectSettings/)
 ├── blender/                  Blender source files: rocket/, tower/, environment/
 ├── python/
-│   ├── chopstick_rl/         Python package
+│   ├── chopstick/            public API facade (import chopstick, make)
+│   ├── chopstick_rl/         implementation package
 │   │   ├── environment/      Gymnasium env + Unity bridge          (Phase 5)
 │   │   ├── algorithms/       dqn, reinforce, grpo, trpo, ppo, pets, alphazero (Phase 6)
 │   │   ├── networks/         shared PyTorch modules                (Phase 6)
@@ -52,9 +53,10 @@ chopstick-rl/
 │   │   ├── utilities/        seeding, config, logging
 │   │   └── visualization/    TensorBoard / Matplotlib reporting    (Phase 7)
 │   ├── configs/              YAML hyperparameters
+│   ├── examples/             random episode + custom agent
 │   └── tests/                unit + Unity communication integration tests
 ├── experiments/              configurations/ and results/
-├── docs/                     ARCHITECTURE, PHYSICS, RL_ALGORITHMS, ENVIRONMENT, EXPERIMENTS
+├── docs/                     ARCHITECTURE, API, PHYSICS, RL_ALGORITHMS, ENVIRONMENT
 ├── scripts/                  developer utilities
 └── pyproject.toml (in python/)
 ```
@@ -100,6 +102,47 @@ uv sync --project python
 python/.venv/bin/python scripts/verify_setup.py
 python/.venv/bin/python -m pytest python/tests -q
 ```
+
+### Your first episode (no Unity needed)
+
+```python
+import chopstick
+
+env = chopstick.make("SuperHeavyCatch-v0", use_unity=False)
+try:
+    observation, info = env.reset(seed=42)
+    total_reward = 0.0
+    steps = 0
+    done = False
+    while not done:
+        action = env.action_space.sample()
+        observation, reward, terminated, truncated, info = env.step(action)
+        total_reward += reward
+        steps += 1
+        done = terminated or truncated
+    print("steps:", steps, "reward:", total_reward)
+finally:
+    env.close()
+```
+
+`use_unity=False` uses the in-process reference dynamics and catch validator, so
+the example runs without the editor. The same code with `use_unity=True` (the
+default) drives Unity once the Training scene is in Play Mode. Importing
+`chopstick` also registers the ID with Gymnasium, so
+`gymnasium.make("SuperHeavyCatch-v0", use_unity=False)` works after that import.
+
+Run the checked-in example:
+
+```powershell
+& python\.venv\Scripts\python.exe python\examples\random_episode.py
+```
+
+### Bring your own algorithm
+
+A custom agent only needs the standard spaces and the five-value `step()`;
+`chopstick_rl` does not need to be imported. See
+[`python/examples/custom_agent.py`](python/examples/custom_agent.py) and the
+[API guide](docs/API.md).
 
 Rebuild and verify the Phase 2 assets:
 
@@ -171,6 +214,7 @@ fabricated.
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Public API guide](docs/API.md)
 - [3D assets and modelling pipeline](docs/ASSETS.md)
 - [Physics model and assumptions](docs/PHYSICS.md)
 - [RL algorithms: mathematical foundations](docs/RL_ALGORITHMS.md)

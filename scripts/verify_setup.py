@@ -27,6 +27,7 @@ REQUIRED_PACKAGES = (
     "matplotlib",
     "pandas",
     "pytest",
+    "chopstick",
     "chopstick_rl",
 )
 REQUIRED_DIRS = (
@@ -39,12 +40,15 @@ REQUIRED_DIRS = (
     "unity/Chopstick/Assets/Scenes",
     "blender/rocket",
     "blender/tower",
+    "python/chopstick",
     "python/chopstick_rl/algorithms",
     "python/configs",
+    "python/examples",
     "python/tests",
     "experiments/results",
     "docs",
 )
+REQUIRED_FILES = ("docs/API.md",)
 
 
 def main() -> int:
@@ -68,6 +72,26 @@ def main() -> int:
     for relative in REQUIRED_DIRS:
         if not (ROOT / relative).is_dir():
             failures.append(f"missing directory: {relative}")
+    for relative in REQUIRED_FILES:
+        if not (ROOT / relative).is_file():
+            failures.append(f"missing file: {relative}")
+
+    try:
+        import chopstick
+        import gymnasium as gym
+
+        if chopstick.ENV_ID not in gym.envs.registry:
+            failures.append("SuperHeavyCatch-v0 is not registered with Gymnasium")
+        else:
+            env = chopstick.make(chopstick.ENV_ID, use_unity=False)
+            try:
+                observation, info = env.reset(seed=0)
+                if observation.shape != (36,) or not isinstance(info, dict):
+                    failures.append("public API returned an invalid reset result")
+            finally:
+                env.close()
+    except Exception as exc:  # noqa: BLE001 - surface any API failure in the report
+        failures.append(f"public API smoke check failed: {exc}")
 
     manifest = ROOT / "unity/Chopstick/Packages/manifest.json"
     try:
