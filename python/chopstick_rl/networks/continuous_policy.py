@@ -10,7 +10,7 @@ from torch.distributions import Normal, TanhTransform, TransformedDistribution
 
 from chopstick_rl.networks.mlp import MLP
 
-ACTION_DIM = 6
+ACTION_DIM = 8
 
 
 def scale_action(raw: torch.Tensor) -> torch.Tensor:

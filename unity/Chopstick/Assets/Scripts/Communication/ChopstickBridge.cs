@@ -183,6 +183,7 @@ namespace Chopstick.Communication
                 relative_velocity = caught ? result.relativeVelocity : liveSpeed,
                 orientation_error = caught ? result.orientationErrorDegrees : liveTilt,
                 fuel_used = simulation.config.propellantMass - rocket.FuelRemaining,
+                observation_version = 2,
                 termination_reason = reason,
                 reward_progress = rewards.ProgressReward,
                 reward_alignment = rewards.HorizontalReward,
@@ -220,7 +221,7 @@ namespace Chopstick.Communication
                     byte[] data = listener.Receive(ref remote);
                     BridgeRequest request = JsonUtility.FromJson<BridgeRequest>(
                         Encoding.UTF8.GetString(data));
-                    if (request == null || request.action == null || request.action.Length < 6)
+                    if (request == null || request.action == null || request.action.Length < 8)
                     {
                         continue;
                     }

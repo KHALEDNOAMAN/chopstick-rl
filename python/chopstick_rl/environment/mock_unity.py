@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 
+from chopstick_rl.environment.unity_bridge import ACTION_SIZE
 from chopstick_rl.utilities.reference_catch import (
     CatchCriteria,
     CatchMeasurement,
@@ -32,13 +33,18 @@ DT = 0.01
 TARGET = np.array([18.0, 74.0, 0.0])
 
 
-def _observation(state: RocketState, arms_closed: bool) -> list[float]:
-    """Build the same 33-float vector as ObservationBuilder.cs."""
+def _observation(
+    state: RocketState, arms_closed: bool, control: Control | None = None
+) -> list[float]:
+    """Build the same 36-float vector as ObservationBuilder.cs."""
     position = state.position / 100.0
     velocity = state.velocity / 100.0
     angular = state.angular_velocity / 5.0
     relative = (state.position - TARGET) / 100.0
     arms = [0.0, 0.0, 1.0, 1.0] if arms_closed else [1.0, 1.0, 0.0, 0.0]
+    control = control or Control()
+    density = 1.225 * float(np.exp(-max(0.0, state.position[1]) / 8500.0))
+    dynamic_pressure = 0.5 * density * float(np.dot(state.velocity, state.velocity))
     return [float(value) for value in [
         *position,
         *velocity,
@@ -51,6 +57,9 @@ def _observation(state: RocketState, arms_closed: bool) -> list[float]:
         0.0, 0.0, 0.0, 1.0,
         *arms[:3],
         0.0, 0.0, 0.0,
+        control.fin_pitch,
+        control.fin_yaw,
+        dynamic_pressure / 10000.0,
     ]]
 
 
@@ -72,7 +81,7 @@ class MockUnityBridge:
 
     def reset(self, seed: int) -> dict[str, Any]:
         """Start a deterministic episode."""
-        return self.exchange(reset=True, seed=seed, action=[0.0] * 6)
+        return self.exchange(reset=True, seed=seed, action=[0.0] * ACTION_SIZE)
 
     def _apply_reset(self, seed: int) -> None:
         self.episode_id += 1
@@ -94,6 +103,7 @@ class MockUnityBridge:
         self, *, reset: bool, seed: int, action: list[float]
     ) -> dict[str, Any]:
         """Same signature as UnityBridge.exchange."""
+        control = Control()
         if reset:
             self._apply_reset(seed)
         else:
@@ -142,11 +152,12 @@ class MockUnityBridge:
         return {
             "episode_id": self.episode_id,
             "step_index": self.step_index,
-            "observation": _observation(self.state, arms_closed),
+            "observation": _observation(self.state, arms_closed, control),
             "reward": float(step_reward),
             "terminated": bool(terminated),
             "truncated": bool(truncated),
             "info": {
+                "observation_version": 2,
                 "catch_success": bool(caught),
                 "position_error": distance,
                 "relative_velocity": measurement.relative_velocity,

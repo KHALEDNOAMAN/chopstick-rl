@@ -18,6 +18,7 @@ from torch import nn
 from chopstick_rl.algorithms.base import BaseAgent
 from chopstick_rl.algorithms.common import ReplayBuffer, Transition, discount_returns
 from chopstick_rl.environment.chopstick_env import DISCRETE_ACTIONS, decode_discrete_action
+from chopstick_rl.environment.unity_bridge import ACTION_SIZE
 from chopstick_rl.networks.mlp import MLP
 
 DEFAULTS: dict[str, Any] = {
@@ -25,6 +26,7 @@ DEFAULTS: dict[str, Any] = {
     "gamma": 0.99,
     "mcts_simulations": 12,
     "mcts_depth": 4,
+    "max_children": 32,
     "cpuct": 1.5,
     "temperature": 1.0,
     "dirichlet_alpha": 0.3,
@@ -58,7 +60,7 @@ class DynamicsNetwork(nn.Module):
 
     def __init__(self, observation_dim: int, hidden_sizes: tuple[int, ...]) -> None:
         super().__init__()
-        self.network = MLP(observation_dim + 6, observation_dim, hidden_sizes)
+        self.network = MLP(observation_dim + ACTION_SIZE, observation_dim, hidden_sizes)
 
     def forward(self, observation: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Predict the next normalized observation."""
@@ -121,75 +123,100 @@ class AlphaZeroAgent(BaseAgent):
             return int(np.argmax(probabilities))
         return int(np.random.choice(DISCRETE_ACTIONS, p=probabilities))
 
+    def _candidate_actions(self, policy: np.ndarray) -> list[int]:
+        """Top-K prior actions; full branching is intractable at 6561 actions."""
+        count = min(int(self.config["max_children"]), DISCRETE_ACTIONS)
+        if count >= DISCRETE_ACTIONS:
+            return list(range(DISCRETE_ACTIONS))
+        selected = np.argsort(-policy, kind="stable")[:count]
+        return sorted(int(index) for index in selected)
+
+    def _children_from_policy(self, policy: np.ndarray) -> dict[int, Node]:
+        """Create child nodes for the top prior actions, renormalized."""
+        actions = self._candidate_actions(policy)
+        priors = np.maximum(policy[actions], 1e-8)
+        priors = priors / priors.sum()
+        return {
+            action: Node(prior=float(prior))
+            for action, prior in zip(actions, priors)
+        }
+
+    def _select_action(self, node: Node) -> int:
+        """PUCT selection over expanded children."""
+        cpuct = float(self.config["cpuct"])
+        indices = list(node.children.keys())
+        scores = np.array(
+            [
+                child.q_value
+                + cpuct
+                * child.prior
+                * math.sqrt(float(node.visit_count))
+                / (1.0 + child.visit_count)
+                for child in node.children.values()
+            ]
+        )
+        return int(indices[int(np.argmax(scores))])
+
     def _search(
         self, observation: np.ndarray, root_policy: np.ndarray, deterministic: bool
     ) -> np.ndarray:
-        """Monte Carlo tree search using the learned model for inner nodes."""
-        root = Node(prior=1.0)
-        root.visit_count = 1
-        root.children = {
-            index: Node(prior=float(root_policy[index])) for index in range(DISCRETE_ACTIONS)
-        }
+        """Depth-limited MCTS with top-K expansion and the learned model."""
+        root = Node(prior=1.0, visit_count=1)
+        root.children = self._children_from_policy(root_policy)
         if not deterministic:
             noise = np.random.dirichlet(
-                np.full(DISCRETE_ACTIONS, float(self.config["dirichlet_alpha"]))
+                np.full(len(root.children), float(self.config["dirichlet_alpha"]))
             )
             fraction = float(self.config["dirichlet_fraction"])
-            root.children = {
-                index: Node(prior=(1 - fraction) * node.prior + fraction * float(noise[index]))
-                for index, node in root.children.items()
-            }
+            for position, index in enumerate(list(root.children.keys())):
+                node = root.children[index]
+                node.prior = (1 - fraction) * node.prior + fraction * float(noise[position])
 
         for _ in range(int(self.config["mcts_simulations"])):
             node = root
-            state = torch.as_tensor(observation, dtype=torch.float32, device=self.device).unsqueeze(0)
+            state = torch.as_tensor(
+                observation, dtype=torch.float32, device=self.device
+            ).unsqueeze(0)
             path: list[tuple[Node, int]] = []
+            value: float | None = None
             for _ in range(int(self.config["mcts_depth"])):
-                totals = np.array(
-                    [child.visit_count for child in node.children.values()], dtype=np.float32
-                )
-                if totals.sum() == 0 or len(node.children) == 0:
+                if not node.children:
+                    with torch.no_grad():
+                        logits, leaf_value = self.network(state)
+                    policy = torch.softmax(logits, dim=-1).squeeze(0).cpu().numpy()
+                    node.children = self._children_from_policy(policy)
+                    value = float(leaf_value.item())
                     break
-                cpuct = float(self.config["cpuct"])
-                scores = np.array(
-                    [
-                        -child.q_value
-                        + cpuct
-                        * child.prior
-                        * math.sqrt(float(node.visit_count))
-                        / (1.0 + child.visit_count)
-                        for child in node.children.values()
-                    ]
-                )
-                indices = list(node.children.keys())
-                action_index = int(indices[int(np.argmax(scores))])
-                child = node.children[action_index]
+                action_index = self._select_action(node)
                 path.append((node, action_index))
-                node = child
+                node = node.children[action_index]
                 with torch.no_grad():
                     physical = decode_discrete_action(action_index)
-                    action_tensor = torch.as_tensor(physical, dtype=torch.float32, device=self.device)
+                    action_tensor = torch.as_tensor(
+                        physical, dtype=torch.float32, device=self.device
+                    )
                     state = self.dynamics(state, action_tensor.unsqueeze(0))
                 self.model_steps += 1
                 if state[0, 1].item() < 0.0:
                     break
 
-            tensor = state.detach()
-            with torch.no_grad():
-                _, leaf_value = self.network(tensor)
-                value = float(leaf_value.item())
+            if value is None:
+                with torch.no_grad():
+                    _, leaf_value = self.network(state.detach())
+                    value = float(leaf_value.item())
             for parent, action_index in path:
                 child = parent.children[action_index]
-                child.q_value = (child.q_value * child.visit_count + value) / (child.visit_count + 1)
+                child.q_value = (
+                    child.q_value * child.visit_count + value
+                ) / (child.visit_count + 1)
                 child.visit_count += 1
                 parent.visit_count += 1
             root.visit_count += 1
             self.search_steps += 1
 
-        counts = np.array(
-            [root.children[index].visit_count for index in range(DISCRETE_ACTIONS)],
-            dtype=np.float32,
-        )
+        counts = np.zeros(DISCRETE_ACTIONS, dtype=np.float32)
+        for index, child in root.children.items():
+            counts[index] = child.visit_count
         temperature = max(0.1, float(self.config["temperature"]))
         powered = np.power(counts, 1.0 / temperature)
         total = powered.sum()

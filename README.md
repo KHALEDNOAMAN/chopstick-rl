@@ -15,12 +15,14 @@ returning to a Mechazilla-style launch tower, and uses that single shared
 environment to implement, train, evaluate and compare seven reinforcement
 learning algorithms.
 
-> **Status: all seven phases implemented and the Unity project verified.** C#
-> physics, control, catching and a UDP bridge; a tested Gymnasium environment;
-> seven independent PyTorch algorithms; and a common training/experiment CLI with
-> plots and a PID baseline. Unity 6000.3.29f1 compiles the project cleanly, both
-> scenes build, and a live play-mode UDP round-trip passes. **No real Unity
-> training results are claimed yet.** See [Project status](#project-status).
+> **Status: all seven phases implemented.** C# physics, control, catching and a
+> UDP bridge; a tested Gymnasium environment; seven independent PyTorch
+> algorithms; and a common training/experiment CLI with plots and a PID baseline.
+> Unity 6000.3.29f1 compiled the previous build cleanly, both scenes built, and a
+> live play-mode UDP round-trip passed with the earlier 33-float/6-action
+> contract. The grid-fin extension (8 actions, 36 observations) still needs its
+> Unity compile and live round-trip checked. **No real Unity training results are
+> claimed yet.** See [Project status](#project-status).
 
 ## Goals
 
@@ -146,18 +148,22 @@ the CPU-only torch build.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation, tooling, docs | **Complete** |
-| 2 | Blender rocket / tower / environment models | **Complete** (Unity import verified) |
-| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (Unity compile + runtime smoke verified) |
+| 2 | Blender rocket / tower / environment models | **Implemented** (FBX regenerated with fin hinge pivots; Unity re-import pending) |
+| 3 | Rigid-body physics, engine, gimbal, RCS, manual control | **Implemented** (pre-grid-fin Unity compile + runtime smoke verified) |
 | 4 | Catching arms, hardpoints, catch validation | **Implemented** (scene/runtime wiring verified) |
-| 5 | Python environment + Unity bridge | **Complete** (live Unity round-trip verified) |
+| 5 | Python environment + Unity bridge | **Implemented** (33-float round-trip verified; 36-float/8-action pending) |
 | 6 | Seven independent RL algorithms | **Implemented** (mock-validated) |
 | 7 | Experiments, comparison, visualization | **Implemented** (no results claimed) |
 
-Verified with Unity 6000.3.29f1: batch compile with no errors, both scenes built,
-491 renderers with materials assigned, expected cameras and one audio listener
-per scene, and a live play-mode UDP reset plus five-step round-trip through
-`ChopstickBridge`. The full physics acceptance matrix (hover, fuel burn, manual
-catch) is still listed in [docs/PHYSICS.md](docs/PHYSICS.md#validation-plan-phase-34).
+Verified with Unity 6000.3.29f1 on the preceding build: batch compile with no
+errors, both scenes built, 491 renderers with materials assigned, expected
+cameras and one audio listener per scene, and a live play-mode UDP reset plus
+five-step round-trip through `ChopstickBridge`. The grid-fin extension adds
+four animated hinge pivots, an 8-channel action space, a 36-float observation
+(`observation_version` 2), and Python-side rejection of stale bridge builds; its
+Unity compile, re-import and live round-trip remain to be verified on the Fedora
+machine. The full physics acceptance matrix (hover, fuel burn, manual catch) is
+still listed in [docs/PHYSICS.md](docs/PHYSICS.md#validation-plan-phase-34).
 The generated scenes, materials and ScriptableObject configs are committed, so
 the project opens ready to play. No assets or training results have been
 fabricated.

@@ -1,8 +1,8 @@
 # Physics model: assumptions and equations
 
-This document specifies the **intended** physics model. None of it is implemented
-yet (Phase 3). It is written down before implementation so that the C# code and
-the RL reward can be checked against an explicit contract.
+This document specifies the physics model implemented in `RocketPhysics.cs` and
+mirrored by the Python reference dynamics used in tests. It is written down so
+that the C# code and the RL reward can be checked against an explicit contract.
 
 > **Scope statement.** This is an *approximation inspired by* a Super Heavy-class
 > booster. It is not a reproduction of SpaceX's proprietary flight model, and no
@@ -44,6 +44,7 @@ $$
 $$
 \mathbf{I}\dot{\boldsymbol{\omega}} =
 \boldsymbol{\tau}_{\text{gimbal}} + \boldsymbol{\tau}_{\text{RCS}}
++ \boldsymbol{\tau}_{\text{fin}}
 - \boldsymbol{\omega} \times (\mathbf{I}\boldsymbol{\omega})
 $$
 
@@ -51,8 +52,14 @@ $$
   thrust offset from the centre of mass produces pitch/yaw torque.
 - $\boldsymbol{\tau}_{\text{RCS}}$: three independent torques from pitch, yaw and
   roll control inputs in $[-1,1]$, each limited by a configurable maximum.
+- $\boldsymbol{\tau}_{\text{fin}}$: aerodynamic torque from the grid fins, see
+  [Grid fins](#grid-fins).
 - $\mathbf{I}$ is a configurable diagonal inertia tensor; fuel consumption may
   update it (documented if enabled).
+
+Body axes are $+X$ pitch, $+Y$ roll (the long axis) and $+Z$ yaw. The booster
+starts upright with its long axis along world $+Y$; roll therefore changes which
+way the catch pins face, while pitch and yaw tilt the vehicle.
 
 The gyroscopic term $-\boldsymbol{\omega}\times(\mathbf{I}\boldsymbol{\omega})$
 is included; Unity PhysX handles the integration, so this equation documents
@@ -80,26 +87,69 @@ $$
 The engine cannot thrust with $m_p = 0$. Throttle and gimbal commands are
 rate-limited so that a policy cannot issue physically impossible instant jumps.
 
-## Control interface (documented here, implemented in Phase 3/5)
+## Control interface
 
-Six continuous actions:
+Eight continuous actions:
 
 | Index | Action | Range |
 |---|---|---|
 | 0 | throttle | $[0,1]$ |
 | 1 | gimbal X | $[-1,1]$ |
 | 2 | gimbal Z | $[-1,1]$ |
-| 3 | RCS pitch | $[-1,1]$ |
-| 4 | RCS yaw | $[-1,1]$ |
-| 5 | RCS roll | $[-1,1]$ |
+| 3 | RCS pitch (about $+X$) | $[-1,1]$ |
+| 4 | RCS yaw (about $+Z$) | $[-1,1]$ |
+| 5 | RCS roll (about $+Y$) | $[-1,1]$ |
+| 6 | grid-fin pitch pair (fins on $\pm X$) | $[-1,1]$ |
+| 7 | grid-fin yaw pair (fins on $\pm Z$) | $[-1,1]$ |
 
 Manual keyboard control uses the same interface, so a human can verify the
 simulation and perform a catch before any RL agent exists.
+
+## Grid fins
+
+The four lattice fins are index 0-3 at body azimuths $0^\circ, 90^\circ,
+180^\circ, 270^\circ$ (fins on $+X, +Z, -X, -Z$). Fins 0/2 deflect as a pair for
+pitch and fins 1/3 as a pair for yaw. Each pair rotates about its radial hinge
+axis, and the deflection is rate-limited:
+
+$$
+\dot\delta_{\text{fin}} = \operatorname{clamp}
+\left(\frac{\delta_{\text{target}}-\delta_{\text{fin}}}{\Delta t},
+-\dot\delta_{\max},\dot\delta_{\max}\right),
+\qquad \lvert\delta_{\text{fin}}\rvert \le \delta_{\max}.
+$$
+
+Aerodynamic load scales with dynamic pressure:
+
+$$
+q = \tfrac12 \rho(h)\lVert\mathbf{v}_{\text{rel}}\rVert^2,
+\qquad
+\boldsymbol{\tau}_{\text{fin}} =
+q\begin{pmatrix}
+c_p\,\delta_p \\ 0 \\ c_y\,\delta_y
+\end{pmatrix},
+$$
+
+where $\delta_p,\delta_y\in[-1,1]$ are the normalized pair commands and
+$c_p,c_y$ are configurable torque coefficients. Deflected fins also add drag:
+
+$$
+\mathbf{D}_{\text{fin}} =
+-q\,A_{\text{fin}}\left(1+\tfrac12(\lvert\delta_p\rvert+\lvert\delta_y\rvert)\right)
+\frac{\mathbf{v}_{\text{rel}}}{\lVert\mathbf{v}_{\text{rel}}\rVert}.
+$$
+
+This is an aggregate pair model: it captures the control authority and the
+speed-dependent effectiveness of grid fins, not blade-level CFD. At zero dynamic
+pressure (hover at altitude, or zero airspeed) the fins produce no torque and no
+extra drag.
 
 ## Deliberate simplifications
 
 - No aerothermal heating, structural bending, slosh, or engine-out dynamics.
 - No real gas dynamics; drag uses a quadratic model with constant $C_dA$.
+- Grid fins are modelled as two aggregate pairs with a single hinge axis each;
+  individual fin lift, stall and interference are not modelled.
 - Wind is spatially uniform over the vehicle.
 - The booster is a single rigid body; catch hardpoints are collision points,
   not a flexible mechanism.
@@ -115,10 +165,10 @@ here in the same table.
 | C# file | Responsibility |
 |---|---|
 | `Scripts/Physics/RocketPhysicsConfig.cs` | ScriptableObject holding every parameter above; editor-menu created at `Assets/Configs/RocketPhysicsConfig.asset` |
-| `Scripts/Physics/RocketPhysics.cs` | FixedUpdate integration of gravity, quadratic drag, thrust, gimbal torque, RCS torque, fuel burn and mass update |
-| `Scripts/Control/RocketControl.cs` | Six-channel command struct, shared with the future RL bridge |
-| `Scripts/Control/IControlSource.cs` | Interface implemented by manual control and later by the bridge |
-| `Scripts/Control/ManualKeyboardController.cs` | Keyboard mapping onto the same six channels |
+| `Scripts/Physics/RocketPhysics.cs` | FixedUpdate integration of gravity, quadratic drag, thrust, gimbal/RCS/grid-fin torque, fuel burn and mass update |
+| `Scripts/Control/RocketControl.cs` | Eight-channel command struct, shared with the RL bridge |
+| `Scripts/Control/IControlSource.cs` | Interface implemented by manual control and the bridge |
+| `Scripts/Control/ManualKeyboardController.cs` | Keyboard mapping onto the same eight channels |
 | `Scripts/Environment/WindEnvironment.cs` | Seedable Perlin gusts on top of a steady wind |
 | `Scripts/Environment/ChopstickSimulation.cs` | Attaches Rigidbody/collider/physics to the imported rocket, owns wind and routes commands |
 | `Scripts/Editor/ChopstickPhysicsSetup.cs` | Creates the config asset and adds the simulation to an open scene |
@@ -128,8 +178,8 @@ $(\sin\delta_x,\ \cos\delta_x\cos\delta_z,\ \sin\delta_z)$ with gimbal angles in
 degrees. Positive gimbal X tilts thrust toward body +X, positive Z toward +Z.
 Thrust is applied with `AddForceAtPosition` one metre below the rocket origin,
 so gimbal X produces roll torque about -Z and gimbal Z produces pitch torque
-about -X; RCS torque is added directly in body axes (pitch about X, yaw about Y,
-roll about Z). Variable gravity is applied manually (`useGravity = false`) so the
+about -X; RCS torque is added directly in body axes (pitch about X, yaw about Z,
+roll about Y). Variable gravity is applied manually (`useGravity = false`) so the
 config value is authoritative. The fixed timestep is 0.01 s (100 Hz).
 
 Python verification uses `chopstick_rl/utilities/reference_dynamics.py`, which

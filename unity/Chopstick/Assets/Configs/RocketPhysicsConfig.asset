@@ -25,7 +25,12 @@ MonoBehaviour:
   engineOffsetBelowOrigin: 1
   maxGimbalDegrees: 7
   gimbalSlewDegreesPerSecond: 20
-  maxRcsTorque: {x: 4000000, y: 4000000, z: 2000000}
+  maxRcsTorque: {x: 4000000, y: 2000000, z: 4000000}
+  maxFinDegrees: 20
+  finSlewDegreesPerSecond: 30
+  finPitchTorquePerPressure: 250
+  finYawTorquePerPressure: 250
+  finDragArea: 6
   dragCoefficientArea: 8
   seaLevelDensity: 1.225
   densityScaleHeight: 8500

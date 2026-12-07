@@ -14,7 +14,12 @@ import argparse
 from pathlib import Path
 
 import yaml
-from chopstick_rl.environment.unity_bridge import BridgeConfig, BridgeTimeoutError, UnityBridge
+from chopstick_rl.environment.unity_bridge import (
+    BridgeConfig,
+    BridgeProtocolError,
+    BridgeTimeoutError,
+    UnityBridge,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,10 +56,18 @@ def main() -> int:
         print(f"FAILED: {exc}")
         print("Check: Unity is in Play Mode, Training.unity is open, and UDP 55001 is allowed.")
         return 1
+    except BridgeProtocolError as exc:
+        print(f"FAILED: {exc}")
+        print("Unity is running an older build; pull the latest C# scripts and re-enter Play Mode.")
+        return 1
 
     print(f"OK: {host}:{port} responded")
     print(f"  episode_id={response['episode_id']} step_index={response['step_index']}")
     print(f"  observation_length={len(response['observation'])} reward={response['reward']}")
+    version = response.get("info", {}).get("observation_version", "missing")
+    print(f"  observation_version={version}")
+    if len(response["observation"]) != 36 or version != 2:
+        print("WARNING: Unity is running an older bridge build; pull and recompile the C# scripts.")
     return 0
 
 

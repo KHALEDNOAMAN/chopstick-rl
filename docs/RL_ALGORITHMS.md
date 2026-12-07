@@ -47,13 +47,13 @@ $$
 
 ## 2. Action-space differences
 
-Five algorithms use the 6-dimensional **continuous** action vector from
+Five algorithms use the 8-dimensional **continuous** action vector from
 [PHYSICS.md](PHYSICS.md). DQN and AlphaZero use a **discretized** representation
 of that same controller; they do not solve a different task.
 
-- Default discrete representation: each of the six controls is quantized to
-  three levels — throttle $\{0, 0.5, 1\}$, gimbal/RCS $\{-1, 0, 1\}$ — giving a
-  Cartesian grid of $3^6 = 729$ actions.
+- Default discrete representation: each of the eight controls is quantized to
+  three levels — throttle $\{0, 0.5, 1\}$, gimbal/RCS/grid-fin $\{-1, 0, 1\}$ —
+  giving a Cartesian grid of $3^8 = 6561$ actions.
 - Ablation to document: a reduced set of ~13 composite maneuvers (hover,
   ascend, descend, pitch/yaw/roll left-right, combinations).
 - Continuous actions are mapped from network outputs to the documented ranges
@@ -91,7 +91,7 @@ $$
 - Checkpoint saving and deterministic evaluation with $\epsilon=0$.
 
 **Environment interaction.** One real Unity step per sampled action. Discrete
-action grid as described above. The 729-action max over $a'$ is vectorized in
+action grid as described above. The 6561-action max over $a'$ is vectorized in
 PyTorch for speed.
 
 **Known limitation.** Off-policy bootstrapping with a large discrete grid is
@@ -332,9 +332,11 @@ $$
 **Adaptations to document.** No adversary (self-play replaced by self-generated
 episodes), stochastic transitions, continuous-to-discrete action mapping,
 search simulations counted separately, terminal conditions from the catching
-rules rather than a win/loss game result. An advanced variant may use
-**progressive widening** to add continuous actions gradually instead of a
-fixed grid.
+rules rather than a win/loss game result. The full grid has 6561 actions, so
+each expanded node keeps only the **top `max_children` actions by prior**
+(default 32) and renormalizes their priors; this root/node candidate pruning is
+the v1 widening rule. The policy target is still a full 6561-way distribution,
+with zero mass on unexpanded actions.
 
 **Sample accounting.** MCTS simulations count as `search_sim_steps`; only root
 actions sent to Unity count as `real_env_steps`.
@@ -345,7 +347,7 @@ actions sent to Unity count as `real_env_steps`.
 
 | Algorithm | Category | Action space | Extra step counter |
 |---|---|---|---|
-| DQN | Value-based, model-free | discrete (729) | none |
+| DQN | Value-based, model-free | discrete (6561) | none |
 | REINFORCE | Policy-based, model-free | continuous | none |
 | GRPO | Policy-based, model-free | continuous | group rollouts (real) |
 | TRPO | Actor-critic, model-free | continuous | none |

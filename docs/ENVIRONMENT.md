@@ -36,32 +36,39 @@ config and are shared by every algorithm. The vector order is fixed.
 | 23-26 | Target orientation | Desired quaternion | unit norm |
 | 27-29 | Arm state | Arm angles / open-closed state | divide by configured limits |
 | 30-32 | Wind | Wind vector | divide by max wind speed |
+| 33 | Grid-fin pitch pair | Normalized deflection of the $\pm X$ pair | $[-1,1]$ |
+| 34 | Grid-fin yaw pair | Normalized deflection of the $\pm Z$ pair | $[-1,1]$ |
+| 35 | Dynamic pressure | $q=\tfrac12\rho\lVert v_{\text{rel}}\rVert^2$ | divide by `dynamicPressureScale` |
 
 Any change to this ordering is a breaking change and requires a version bump in
-`info["observation_version"]`.
+`info["observation_version"]`. Current version: **2** (36 floats; version 1 was
+the original 33-float vector without grid-fin state).
 
 ## Action space
 
-Continuous (`spaces.Box`, shape `(6,)`):
+Continuous (`spaces.Box`, shape `(8,)`):
 
 | Index | Control | Range |
 |---|---|---|
 | 0 | Main engine throttle | $[0,1]$ |
 | 1 | Gimbal X | $[-1,1]$ |
 | 2 | Gimbal Z | $[-1,1]$ |
-| 3 | RCS pitch | $[-1,1]$ |
-| 4 | RCS yaw | $[-1,1]$ |
-| 5 | RCS roll | $[-1,1]$ |
+| 3 | RCS pitch (about body X) | $[-1,1]$ |
+| 4 | RCS yaw (about body Z) | $[-1,1]$ |
+| 5 | RCS roll (about body Y) | $[-1,1]$ |
+| 6 | Grid-fin pitch pair (fins on $\pm X$) | $[-1,1]$ |
+| 7 | Grid-fin yaw pair (fins on $\pm Z$) | $[-1,1]$ |
 
-Discrete algorithms use the 729-action quantized grid defined in
+Discrete algorithms use the 6561-action quantized grid defined in
 [RL_ALGORITHMS.md](RL_ALGORITHMS.md#2-action-space-differences). Unity receives
-the six physical control values in both cases.
+the eight physical control values in both cases.
 
-Keyboard manual control maps directly onto the same six controls so that a human
-can test episodes and perform a catch without any RL agent. Phase 3 mapping:
+Keyboard manual control maps directly onto the same eight controls so that a human
+can test episodes and perform a catch without any RL agent. Mapping:
 W/S throttle, A/D gimbal X, Q/E gimbal Z, I/K RCS pitch, J/L RCS yaw,
-U/O RCS roll. `ChopstickSimulation` attaches this controller by default; the
-Phase 5 bridge will replace it through `SetControlSource(IControlSource)`.
+U/O RCS roll, Z/C grid-fin pitch, V/B grid-fin yaw.
+`ChopstickSimulation` attaches this controller by default; the bridge replaces
+it through `SetControlSource(IControlSource)`.
 
 ## Reward function (design, to be implemented in Phase 5)
 
@@ -149,7 +156,7 @@ A Unity-Editor-in-the-loop run is still required before reporting real results.
 1. Reset returns the documented observation shape and finite values.
 2. A zero action produces the documented gravity response.
 3. Full throttle produces upward acceleration consistent with PHYSICS.md.
-4. `step()` round-trips all six controls and reports them in `info`.
+4. `step()` round-trips all eight controls and reports them in `info`.
 5. Reward components sum to the returned scalar reward.
 6. Success is only possible through the catch validator; touching the tower
    elsewhere never yields `catch_success=True`.

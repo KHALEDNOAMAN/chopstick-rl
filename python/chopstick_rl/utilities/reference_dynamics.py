@@ -31,15 +31,19 @@ class PhysicsConfig:
         default_factory=lambda: np.array([1.2e7, 7.0e5, 1.2e7])
     )
     max_rcs_torque: np.ndarray = field(
-        default_factory=lambda: np.array([4.0e6, 4.0e6, 2.0e6])
+        default_factory=lambda: np.array([4.0e6, 2.0e6, 4.0e6])
     )
     max_gimbal_degrees: float = 7.0
+    max_fin_degrees: float = 20.0
+    fin_pitch_torque_per_pressure: float = 250.0
+    fin_yaw_torque_per_pressure: float = 250.0
+    fin_drag_area: float = 6.0
     wind_speed_max: float = 12.0
 
 
 @dataclass
 class Control:
-    """The six continuous control channels."""
+    """The eight continuous control channels."""
 
     throttle: float = 0.0
     gimbal_x: float = 0.0
@@ -47,6 +51,8 @@ class Control:
     rcs_pitch: float = 0.0
     rcs_yaw: float = 0.0
     rcs_roll: float = 0.0
+    fin_pitch: float = 0.0
+    fin_yaw: float = 0.0
 
 
 @dataclass
@@ -140,18 +146,37 @@ def step(
     thrust_local = thrust_direction(gimbal_x, gimbal_z) * thrust
     thrust_world = rotate_vector(state.quaternion, thrust_local)
 
+    dynamic_pressure = 0.5 * density * float(np.dot(relative_velocity, relative_velocity))
+    fin_load = abs(control.fin_pitch) + abs(control.fin_yaw)
+    speed = np.linalg.norm(relative_velocity)
+    if speed > 1e-6:
+        drag = drag - (relative_velocity / speed) * dynamic_pressure * config.fin_drag_area * (
+            1.0 + 0.5 * fin_load
+        )
+
     gravity_force = config.gravity * mass
     acceleration = (gravity_force + drag + thrust_world) / mass
 
     rcs_local = np.array(
         [
             np.clip(control.rcs_pitch, -1.0, 1.0) * config.max_rcs_torque[0],
-            np.clip(control.rcs_yaw, -1.0, 1.0) * config.max_rcs_torque[1],
-            np.clip(control.rcs_roll, -1.0, 1.0) * config.max_rcs_torque[2],
+            np.clip(control.rcs_roll, -1.0, 1.0) * config.max_rcs_torque[1],
+            np.clip(control.rcs_yaw, -1.0, 1.0) * config.max_rcs_torque[2],
         ]
     )
+    fin_local = np.array(
+        [
+            control.fin_pitch * config.fin_pitch_torque_per_pressure,
+            0.0,
+            control.fin_yaw * config.fin_yaw_torque_per_pressure,
+        ]
+    ) * dynamic_pressure
     engine_arm = rotate_vector(state.quaternion, np.array([0.0, -1.0, 0.0]))
-    torque = np.cross(engine_arm, thrust_world) + rotate_vector(state.quaternion, rcs_local)
+    torque = (
+        np.cross(engine_arm, thrust_world)
+        + rotate_vector(state.quaternion, rcs_local)
+        + rotate_vector(state.quaternion, fin_local)
+    )
     inertia = config.inertia
     angular_acceleration = (torque - np.cross(state.angular_velocity, inertia * state.angular_velocity)) / inertia
 

@@ -44,16 +44,17 @@ python/.venv/bin/python scripts/verify_assets.py
 All dimensions are metres; Blender is Z-up and FBX is exported with
 `axis_forward='-Z'`, `axis_up='Y'` for Unity (Y-up).
 
-### Booster (`SuperHeavy.fbx`, 189 objects)
+### Booster (`SuperHeavy.fbx`, 193 objects)
 
 - 9 m diameter, ~70 m tall stainless-steel barrel with 20 ring seams and
   24 longitudinal stringers.
 - 33 individual engine bells (3 centre + 10 inner ring + 20 outer ring) with
   gimbal rings.
-- Four lattice grid fins with hinges, each with frame rails and cell bars.
+- Four lattice grid fins, each parented to a hinge empty
+  (`Rocket_GridFin_0..3_Pivot`) that Unity rotates about the radial axis.
 - Two catch pins with flanges at local height 66 m, plus RCS thruster pods.
-- Named moving parts: `Rocket_GridFin_0..3`, `Rocket_CatchPin_PosY`,
-  `Rocket_CatchPin_NegY`, `Rocket_Engine_00..32`.
+- Named moving parts: `Rocket_GridFin_0..3`, `Rocket_GridFin_0..3_Pivot`,
+  `Rocket_CatchPin_PosY`, `Rocket_CatchPin_NegY`, `Rocket_Engine_00..32`.
 
 ### Mechazilla tower (`Mechazilla.fbx`, 251 objects)
 

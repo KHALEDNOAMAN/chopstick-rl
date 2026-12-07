@@ -126,8 +126,14 @@ def main() -> int:
     assert_names(
         report,
         "SuperHeavy.fbx",
-        ["Rocket_Barrel", "Rocket_CatchPin_PosY", "Rocket_CatchPin_NegY", "Rocket_GridFin_0"],
-        {"Rocket_Engine_": 33, "Rocket_GridFin_": 4},
+        [
+            "Rocket_Barrel",
+            "Rocket_CatchPin_PosY",
+            "Rocket_CatchPin_NegY",
+            "Rocket_GridFin_0",
+            "Rocket_GridFin_0_Pivot",
+        ],
+        {"Rocket_Engine_": 33, "Rocket_GridFin_": 4, "Rocket_GridFin_0_Pivot": 1},
     )
     assert_names(
         report,

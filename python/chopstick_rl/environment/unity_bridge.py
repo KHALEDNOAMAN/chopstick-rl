@@ -11,8 +11,8 @@ import socket
 from dataclasses import dataclass
 from typing import Any
 
-OBSERVATION_SIZE = 33
-ACTION_SIZE = 6
+OBSERVATION_SIZE = 36
+ACTION_SIZE = 8
 
 
 @dataclass
@@ -101,6 +101,12 @@ class UnityBridge:
             )
         if not isinstance(response["info"], dict):
             raise BridgeProtocolError("info must be an object")
+        version = response["info"].get("observation_version")
+        if version != 2:
+            raise BridgeProtocolError(
+                f"Unity observation_version={version}; expected 2. "
+                "Pull the latest C# scripts and re-enter Play Mode."
+            )
 
     def close(self) -> None:
         """Close the socket."""

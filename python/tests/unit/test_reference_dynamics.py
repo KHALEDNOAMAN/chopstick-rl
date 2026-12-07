@@ -67,6 +67,43 @@ def test_thrust_direction_and_gimbal_signs() -> None:
     assert np.allclose(thrust_direction(200.0, 0.0), thrust_direction(90.0, 0.0))
 
 
+def test_rcs_axes_follow_body_convention() -> None:
+    """Pitch acts about X, yaw about Z and roll about the long axis Y."""
+    config = PhysicsConfig(drag_coefficient_area=0.0, sea_level_density=0.0)
+    pitch = step(RocketState(), Control(rcs_pitch=1.0), config, dt=0.1)
+    yaw = step(RocketState(), Control(rcs_yaw=1.0), config, dt=0.1)
+    roll = step(RocketState(), Control(rcs_roll=1.0), config, dt=0.1)
+    assert pitch.angular_velocity[0] > 0.0
+    assert np.allclose(pitch.angular_velocity[1:], 0.0)
+    assert yaw.angular_velocity[2] > 0.0
+    assert np.allclose(yaw.angular_velocity[:2], 0.0)
+    assert roll.angular_velocity[1] > 0.0
+    assert np.allclose([roll.angular_velocity[0], roll.angular_velocity[2]], 0.0)
+
+
+def test_grid_fins_produce_pitch_and_yaw_torque() -> None:
+    """Fin deflections create X/Z torque scaled by dynamic pressure."""
+    config = PhysicsConfig()
+    state = RocketState(velocity=np.array([50.0, 0.0, 0.0]))
+    pitch = step(state, Control(fin_pitch=1.0), config, dt=0.01)
+    yaw = step(state, Control(fin_yaw=1.0), config, dt=0.01)
+    assert pitch.angular_velocity[0] > 0.0
+    assert np.allclose([pitch.angular_velocity[1], pitch.angular_velocity[2]], 0.0)
+    assert yaw.angular_velocity[2] > 0.0
+    assert np.allclose([yaw.angular_velocity[0], yaw.angular_velocity[1]], 0.0)
+    still = step(RocketState(), Control(fin_pitch=1.0), config, dt=0.01)
+    assert np.allclose(still.angular_velocity, 0.0)
+
+
+def test_grid_fins_add_drag() -> None:
+    """A deflected grid fin increases the deceleration at the same state."""
+    config = PhysicsConfig()
+    state = RocketState(velocity=np.array([80.0, 0.0, 0.0]))
+    neutral = step(state, Control(), config, dt=0.01)
+    deflected = step(state, Control(fin_pitch=1.0, fin_yaw=1.0), config, dt=0.01)
+    assert deflected.velocity[0] < neutral.velocity[0] < 80.0
+
+
 def test_quaternion_rotation_and_wind_determinism() -> None:
     """Quaternion helpers rotate correctly and wind is reproducible by seed."""
     half = np.sqrt(0.5)

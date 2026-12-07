@@ -16,7 +16,7 @@ class PIDBaseline:
         self.config = config or {}
 
     def act(self, observation: np.ndarray) -> np.ndarray:
-        """Map normalized observations to the six control channels."""
+        """Map normalized observations to the eight control channels."""
         altitude_error = float(observation[1] - observation[15])
         vertical_speed = float(observation[4])
         lateral_x = float(observation[17])
@@ -33,8 +33,10 @@ class PIDBaseline:
                 gimbal_x,
                 gimbal_z,
                 np.clip(-2.0 * angular_x, -1.0, 1.0),
-                0.0,
                 np.clip(-2.0 * angular_z, -1.0, 1.0),
+                0.0,
+                0.0,
+                0.0,
             ],
             dtype=np.float32,
         )

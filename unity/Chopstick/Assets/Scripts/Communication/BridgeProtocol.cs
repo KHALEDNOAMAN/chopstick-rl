@@ -21,6 +21,7 @@ namespace Chopstick.Communication
         public float relative_velocity;
         public float orientation_error;
         public float fuel_used;
+        public int observation_version;
         public string termination_reason;
         public float reward_progress;
         public float reward_alignment;

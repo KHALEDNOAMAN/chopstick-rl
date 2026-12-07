@@ -10,6 +10,7 @@ from torch import nn
 
 from chopstick_rl.algorithms.base import BaseAgent
 from chopstick_rl.algorithms.common import ReplayBuffer, Transition
+from chopstick_rl.environment.unity_bridge import ACTION_SIZE
 from chopstick_rl.networks.mlp import MLP
 
 DEFAULTS: dict[str, Any] = {
@@ -61,7 +62,7 @@ class PETSAgent(BaseAgent):
         self.config = settings
         self.observation_dim = observation_dim
         self.models = [
-            DynamicsModel(observation_dim, 6, settings["hidden_sizes"]).to(self.device)
+            DynamicsModel(observation_dim, ACTION_SIZE, settings["hidden_sizes"]).to(self.device)
             for _ in range(int(settings["ensemble_size"]))
         ]
         self.optimizers = [
@@ -75,14 +76,16 @@ class PETSAgent(BaseAgent):
     def act(self, observation: np.ndarray, deterministic: bool = False) -> np.ndarray:
         """Plan with CEM over the learned model, or use a warm-up heuristic."""
         if len(self.buffer) < int(self.config["model_warmup_steps"]):
-            return np.array([0.5, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)
+            return np.array([0.5] + [0.0] * (ACTION_SIZE - 1), dtype=np.float32)
         horizon = int(self.config["horizon"])
-        mean = torch.zeros(horizon, 6, device=self.device)
-        std = torch.full((horizon, 6), float(self.config["cem_initial_std"]), device=self.device)
+        mean = torch.zeros(horizon, ACTION_SIZE, device=self.device)
+        std = torch.full(
+            (horizon, ACTION_SIZE), float(self.config["cem_initial_std"]), device=self.device
+        )
         best_sequence = mean
         for _ in range(int(self.config["cem_iterations"])):
             noise = torch.randn(
-                int(self.config["cem_samples"]), horizon, 6, device=self.device
+                int(self.config["cem_samples"]), horizon, ACTION_SIZE, device=self.device
             )
             sequences = mean + std * noise
             sequences[..., 0] = sequences[..., 0].clamp(0.0, 1.0)
@@ -123,7 +126,9 @@ class PETSAgent(BaseAgent):
         for _ in range(int(self.config["max_steps"])):
             action = self.act(observation, deterministic=not explore)
             if explore:
-                action = np.clip(action + np.random.normal(0, 0.05, size=6), 0, 1)
+                action = np.clip(
+                    action + np.random.normal(0, 0.05, size=ACTION_SIZE), 0, 1
+                )
                 action[1:] = np.clip(action[1:], -1, 1)
             next_observation, reward, terminated, truncated, info = env.step(action)
             self.buffer.add(

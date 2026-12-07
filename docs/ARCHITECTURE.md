@@ -118,7 +118,7 @@ Implemented in Phase 4: scripted catch arms, hardpoint/tip alignment checks,
 catch validation with dwell and safety limits, collision-based unsafe-contact
 reporting, and a Python reference validator with tests.
 
-Implemented in Phase 5: the 33-float observation builder, shared reward
+Implemented in Phase 5: the 36-float observation builder, shared reward
 calculator, UDP/JSON bridge on the Unity side, and the Python `ChopstickEnv`,
 `UnityBridge` client and local mock server. Integration tests exercise real UDP
 round trips against the mock server.

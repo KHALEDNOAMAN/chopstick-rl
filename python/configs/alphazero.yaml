@@ -4,6 +4,7 @@ algorithm:
   gamma: 0.99
   mcts_simulations: 12
   mcts_depth: 4
+  max_children: 32
   cpuct: 1.5
   temperature: 1.0
   dirichlet_alpha: 0.3

@@ -56,10 +56,10 @@ def test_plots_are_written(tmp_path: Path) -> None:
 
 
 def test_pid_baseline_act() -> None:
-    """PID emits six bounded controls."""
-    observation = np.array([0.18, 5.0, 0.0, 0, -0.01, 0, *([0.0] * 27)], dtype=np.float32)
+    """PID emits eight bounded controls."""
+    observation = np.array([0.18, 5.0, 0.0, 0, -0.01, 0, *([0.0] * 30)], dtype=np.float32)
     action = PIDBaseline().act(observation)
-    assert action.shape == (6,)
+    assert action.shape == (8,)
     assert 0.0 <= action[0] <= 1.0
     assert np.all(action[1:] >= -1.0) and np.all(action[1:] <= 1.0)
 

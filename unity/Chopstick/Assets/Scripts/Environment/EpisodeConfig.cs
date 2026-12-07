@@ -30,5 +30,6 @@ namespace Chopstick.Environment
         public float positionScale = 100f;
         public float velocityScale = 100f;
         public float angularScale = 5f;
+        public float dynamicPressureScale = 10000f;
     }
 }

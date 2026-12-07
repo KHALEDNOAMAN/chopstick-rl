@@ -24,12 +24,12 @@ DEFAULTS: dict[str, Any] = {
     "batch_size": 64,
     "hidden_sizes": (128, 128),
     "max_steps": 2000,
-    "discrete_actions": 729,
+    "discrete_actions": 6561,
 }
 
 
 class DQNAgent(BaseAgent):
-    """Deep Q-Network over the documented 729-action grid."""
+    """Deep Q-Network over the documented 3^8 = 6561-action grid."""
 
     name = "dqn"
 

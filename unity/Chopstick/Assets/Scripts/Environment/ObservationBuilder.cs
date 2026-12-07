@@ -1,4 +1,4 @@
-// Produces the fixed 33-float numerical observation shared by all algorithms.
+// Produces the fixed 36-float numerical observation shared by all algorithms.
 // Order is documented in docs/ENVIRONMENT.md and must not change silently.
 
 using UnityEngine;
@@ -34,7 +34,7 @@ namespace Chopstick.Environment
 
         public float[] Build()
         {
-            float[] observation = new float[33];
+            float[] observation = new float[36];
             if (config == null || rocket == null)
             {
                 return observation;
@@ -86,6 +86,9 @@ namespace Chopstick.Environment
             observation[30] = windVector.x / maxWindSpeed;
             observation[31] = windVector.y / maxWindSpeed;
             observation[32] = windVector.z / maxWindSpeed;
+            observation[33] = rocket.FinPitchNormalized;
+            observation[34] = rocket.FinYawNormalized;
+            observation[35] = rocket.DynamicPressure / config.dynamicPressureScale;
             return observation;
         }
     }

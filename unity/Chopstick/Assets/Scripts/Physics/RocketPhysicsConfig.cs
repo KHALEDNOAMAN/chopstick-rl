@@ -26,7 +26,14 @@ namespace Chopstick.Physics
         [Header("Gimbal and RCS")]
         public float maxGimbalDegrees = 7f;
         public float gimbalSlewDegreesPerSecond = 20f;
-        public Vector3 maxRcsTorque = new Vector3(4.0e6f, 4.0e6f, 2.0e6f);
+        public Vector3 maxRcsTorque = new Vector3(4.0e6f, 2.0e6f, 4.0e6f);
+
+        [Header("Grid fins (aerodynamic control)")]
+        public float maxFinDegrees = 20f;
+        public float finSlewDegreesPerSecond = 30f;
+        public float finPitchTorquePerPressure = 250f;
+        public float finYawTorquePerPressure = 250f;
+        public float finDragArea = 6f;
 
         [Header("Atmosphere and wind")]
         public float dragCoefficientArea = 8f;

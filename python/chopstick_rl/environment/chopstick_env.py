@@ -19,7 +19,7 @@ DISCRETE_ACTIONS = 3**ACTION_SIZE
 
 
 def decode_discrete_action(index: int) -> np.ndarray:
-    """Decode a 729-action grid into the six physical control values."""
+    """Decode the 3^8 action grid into the eight physical control values."""
     if not 0 <= index < DISCRETE_ACTIONS:
         raise ValueError(f"discrete action must be in [0, {DISCRETE_ACTIONS})")
     digits = []
@@ -56,8 +56,8 @@ class ChopstickEnv(gym.Env):
             self.action_space = gym.spaces.Discrete(DISCRETE_ACTIONS)
         elif self.control_mode == "continuous":
             self.action_space = gym.spaces.Box(
-                low=np.array([0.0, -1.0, -1.0, -1.0, -1.0, -1.0], dtype=np.float32),
-                high=np.array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0], dtype=np.float32),
+                low=np.array([0.0] + [-1.0] * (ACTION_SIZE - 1), dtype=np.float32),
+                high=np.ones(ACTION_SIZE, dtype=np.float32),
                 dtype=np.float32,
             )
         else:

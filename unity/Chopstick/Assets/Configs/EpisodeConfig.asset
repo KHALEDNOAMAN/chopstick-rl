@@ -28,3 +28,4 @@ MonoBehaviour:
   positionScale: 100
   velocityScale: 100
   angularScale: 5
+  dynamicPressureScale: 10000

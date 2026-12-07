@@ -26,6 +26,7 @@ from common import (
     box,
     clear_scene,
     cylinder,
+    empty,
     export_fbx,
     lathe,
     material,
@@ -41,10 +42,17 @@ GRID_FIN_BASE = 58.5
 GRID_FIN_TOP = 63.5
 
 
-def rotated_box(name: str, size, local_center, angle, mat):
-    """Place a box at a local (radial, tangential) offset rotated around Z."""
+def rotated_box(name: str, size, local_center, angle, mat, pivot=None):
+    """Place a box at a (radial, tangential) offset, optionally under a pivot."""
     x, y = rotate_xy((local_center[0], local_center[1]), angle)
-    return box(name, size, (x, y, local_center[2]), mat, (0.0, 0.0, angle))
+    location = (x, y, local_center[2])
+    if pivot is not None:
+        location = (
+            x - pivot.location.x,
+            y - pivot.location.y,
+            local_center[2] - pivot.location.z,
+        )
+    return box(name, size, location, mat, (0.0, 0.0, angle), parent=pivot)
 
 
 def build_body(steel, steel_dark, tile) -> None:
@@ -89,12 +97,17 @@ def build_body(steel, steel_dark, tile) -> None:
 
 
 def build_grid_fins(steel, steel_dark) -> None:
-    """Four lattice grid fins: frame, internal cells and hinge barrels."""
+    """Four lattice grid fins with individual hinge pivots for animation."""
     for fin_index in range(4):
         angle = fin_index * math.pi / 2.0
         prefix = f"Rocket_GridFin_{fin_index}"
         radial_mid = 6.5
         height_mid = (GRID_FIN_BASE + GRID_FIN_TOP) / 2.0
+        hinge_x, hinge_y = rotate_xy((4.7, 0.0), angle)
+        pivot = empty(
+            f"{prefix}_Pivot",
+            (hinge_x, hinge_y, GRID_FIN_BASE + 0.5),
+        )
 
         for side in (-1, 1):
             rotated_box(
@@ -103,6 +116,7 @@ def build_grid_fins(steel, steel_dark) -> None:
                 (radial_mid, side * 2.0, GRID_FIN_BASE),
                 angle,
                 steel,
+                pivot,
             )
             rotated_box(
                 f"{prefix}_RailTop_{side}",
@@ -110,6 +124,7 @@ def build_grid_fins(steel, steel_dark) -> None:
                 (radial_mid, side * 2.0, GRID_FIN_TOP),
                 angle,
                 steel,
+                pivot,
             )
             rotated_box(
                 f"{prefix}_RailVertical_{side}",
@@ -117,6 +132,7 @@ def build_grid_fins(steel, steel_dark) -> None:
                 (4.5 if side < 0 else 8.5, 0.0, height_mid),
                 angle,
                 steel,
+                pivot,
             )
 
         for bar in range(4):
@@ -127,6 +143,7 @@ def build_grid_fins(steel, steel_dark) -> None:
                 (radial, 0.0, height_mid),
                 angle,
                 steel_dark,
+                pivot,
             )
         for bar in range(4):
             height = 59.5 + bar * 1.0
@@ -136,17 +153,18 @@ def build_grid_fins(steel, steel_dark) -> None:
                 (radial_mid, 0.0, height),
                 angle,
                 steel_dark,
+                pivot,
             )
 
-        hinge_x, hinge_y = rotate_xy((4.7, 0.0), angle)
         cylinder(
             f"{prefix}_Hinge",
             0.32,
             0.9,
-            (hinge_x, hinge_y, GRID_FIN_BASE + 0.5),
+            (0.0, 0.0, 0.0),
             steel_dark,
             16,
             (math.pi / 2.0, 0.0, angle),
+            parent=pivot,
         )
 
 

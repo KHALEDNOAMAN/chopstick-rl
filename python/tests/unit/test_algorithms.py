@@ -67,7 +67,7 @@ def test_agent_runs_one_episode(agent_class, config, mode, tmp_path) -> None:
         use_unity=False,
         bridge=MockUnityBridge(max_steps=6),
     )
-    agent = agent_class(observation_dim=33, config=config)
+    agent = agent_class(observation_dim=36, config=config)
     stats = agent.run_episode(env, seed=7)
     assert np.isfinite(stats["episode_reward"])
     assert stats["steps"] > 0
@@ -83,5 +83,25 @@ def test_agent_runs_one_episode(agent_class, config, mode, tmp_path) -> None:
 
 def test_agent_names_are_distinct() -> None:
     """The seven implementations remain separate modules."""
-    names = [agent_class(observation_dim=33, config=config).name for agent_class, config, _ in AGENTS]
+    names = [agent_class(observation_dim=36, config=config).name for agent_class, config, _ in AGENTS]
     assert len(set(names)) == 7
+
+
+def test_alphazero_search_is_bounded_and_normalized() -> None:
+    """MCTS expands only max_children actions and returns a valid distribution."""
+    from chopstick_rl.environment.chopstick_env import DISCRETE_ACTIONS
+
+    config = {
+        "mcts_simulations": 3,
+        "mcts_depth": 2,
+        "max_children": 8,
+        "dirichlet_fraction": 0.0,
+        "hidden_sizes": (16, 16),
+    }
+    agent = AlphaZeroAgent(36, config)
+    policy = np.full(DISCRETE_ACTIONS, 1.0 / DISCRETE_ACTIONS, dtype=np.float32)
+    result = agent._search(np.zeros(36, dtype=np.float32), policy, deterministic=True)
+    assert result.shape == (DISCRETE_ACTIONS,)
+    assert np.isclose(result.sum(), 1.0)
+    assert np.count_nonzero(result) <= 8
+    assert agent.search_steps == 3

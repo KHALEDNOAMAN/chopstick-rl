@@ -30,6 +30,7 @@ from chopstick_rl.algorithms.reinforce import REINFORCEAgent
 from chopstick_rl.algorithms.trpo import TRPOAgent
 from chopstick_rl.environment.chopstick_env import ChopstickEnv
 from chopstick_rl.environment.mock_unity import MockUnityBridge
+from chopstick_rl.environment.unity_bridge import OBSERVATION_SIZE
 
 AGENTS: dict[str, type[BaseAgent]] = {
     "dqn": DQNAgent,
@@ -85,7 +86,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
 
     env = make_env(config, args.use_mock)
-    agent = make_agent(args.algorithm, 33, config, args.device)
+    agent = make_agent(args.algorithm, OBSERVATION_SIZE, config, args.device)
     if args.resume:
         agent.load(output / "checkpoints" / "latest.pt")
 

@@ -27,10 +27,10 @@ def server() -> MockUnityServer:
 
 
 def test_reset_round_trip(server: MockUnityServer) -> None:
-    """reset() returns a normalized 33-float observation."""
+    """reset() returns a normalized 36-float observation."""
     with UnityBridge(BridgeConfig(port=server.port, timeout_seconds=2.0)) as bridge:
         response = bridge.reset(seed=7)
-    assert len(response["observation"]) == 33
+    assert len(response["observation"]) == 36
     assert response["episode_id"] == 1
     assert response["step_index"] == 0
     assert isinstance(response["info"], dict)
@@ -40,7 +40,7 @@ def test_step_action_round_trip(server: MockUnityServer) -> None:
     """step(action) returns reward, flags and diagnostics."""
     with UnityBridge(BridgeConfig(port=server.port, timeout_seconds=2.0)) as bridge:
         bridge.reset(seed=7)
-        response = bridge.step([0.5, 0.0, 0.0, 0.0, 0.0, 0.0])
+        response = bridge.step([0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
     assert response["step_index"] == 1
     assert isinstance(response["reward"], float)
     assert isinstance(response["terminated"], bool)
@@ -62,13 +62,13 @@ def test_env_with_mock_bridge() -> None:
     """ChopstickEnv satisfies the Gymnasium API against the mock bridge."""
     env = ChopstickEnv(config={"environment": {"control_mode": "continuous"}}, use_unity=False)
     observation, info = env.reset(seed=42)
-    assert observation.shape == (33,)
+    assert observation.shape == (36,)
     assert env.observation_space.contains(observation)
     assert "termination_reason" in info
     next_observation, reward, terminated, truncated, step_info = env.step(
-        [0.5, 0.0, 0.0, 0.0, 0.0, 0.0]
+        [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     )
-    assert next_observation.shape == (33,)
+    assert next_observation.shape == (36,)
     assert isinstance(reward, float)
     assert not (terminated and truncated)
     assert "reward_progress" in step_info
@@ -76,12 +76,12 @@ def test_env_with_mock_bridge() -> None:
 
 
 def test_env_discrete_mode() -> None:
-    """Discrete algorithms receive an int and emit six physical controls."""
+    """Discrete algorithms receive an int and emit eight physical controls."""
     env = ChopstickEnv(
         config={"environment": {"control_mode": "discrete"}}, use_unity=False
     )
     observation, _ = env.reset(seed=3)
-    assert observation.shape == (33,)
+    assert observation.shape == (36,)
     _, _, terminated, truncated, _ = env.step(364)
     assert isinstance(terminated, bool) and isinstance(truncated, bool)
     env.close()
@@ -91,3 +91,18 @@ def test_env_rejects_bad_packets() -> None:
     """A malformed bridge response is rejected loudly."""
     with pytest.raises(BridgeProtocolError):
         UnityBridge._validate({"observation": [0.0] * 3})
+
+
+def test_stale_observation_version_is_rejected() -> None:
+    """A Unity build with the old observation schema fails with a clear error."""
+    response = {
+        "episode_id": 1,
+        "step_index": 0,
+        "observation": [0.0] * 36,
+        "reward": 0.0,
+        "terminated": False,
+        "truncated": False,
+        "info": {"observation_version": 1},
+    }
+    with pytest.raises(BridgeProtocolError, match="observation_version"):
+        UnityBridge._validate(response)

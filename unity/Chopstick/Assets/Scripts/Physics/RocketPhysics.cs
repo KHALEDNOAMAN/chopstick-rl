@@ -1,5 +1,6 @@
 // Rigid-body dynamics for the booster: gravity, quadratic drag, thrust with
-// rate-limited throttle/gimbal, RCS torque, fuel consumption and wind.
+// rate-limited throttle/gimbal, RCS and grid-fin torque, fuel consumption and
+// wind. Grid-fin hinge transforms are animated for visualization.
 // Physics runs only in FixedUpdate and is driven by Time.fixedDeltaTime.
 
 using UnityEngine;
@@ -24,6 +25,16 @@ namespace Chopstick.Physics
         private float ignitionClock;
         private float shutdownClock;
         private bool engineRunning;
+        private Transform[] finPivots = new Transform[4];
+        private Quaternion[] finRestRotations =
+        {
+            Quaternion.identity,
+            Quaternion.identity,
+            Quaternion.identity,
+            Quaternion.identity,
+        };
+        private float finPitchDegrees;
+        private float finYawDegrees;
 
         public float FuelRemaining { get { return fuel; } }
         public float FuelFraction
@@ -37,6 +48,15 @@ namespace Chopstick.Physics
         public Vector3 LastThrustForce { get; private set; }
         public Vector3 CurrentWind { get; private set; }
         public float AirDensity { get; private set; }
+        public float DynamicPressure { get; private set; }
+        public float FinPitchNormalized
+        {
+            get { return config != null ? finPitchDegrees / config.maxFinDegrees : 0f; }
+        }
+        public float FinYawNormalized
+        {
+            get { return config != null ? finYawDegrees / config.maxFinDegrees : 0f; }
+        }
         public float Altitude { get { return Mathf.Max(0f, transform.position.y); } }
 
         public void Configure(RocketPhysicsConfig physicsConfig, WindEnvironment windField)
@@ -50,6 +70,7 @@ namespace Chopstick.Physics
             body.mass = config.InitialTotalMass;
             body.inertiaTensor = config.inertiaTensor;
             body.inertiaTensorRotation = Quaternion.identity;
+            FindFinPivots();
         }
 
         public void SetControl(RocketControl control)
@@ -68,6 +89,9 @@ namespace Chopstick.Physics
             actualThrottle = 0f;
             gimbalXDegrees = 0f;
             gimbalZDegrees = 0f;
+            finPitchDegrees = 0f;
+            finYawDegrees = 0f;
+            ApplyFinRotations();
             ignitionClock = 0f;
             shutdownClock = 0f;
             engineRunning = false;
@@ -98,6 +122,7 @@ namespace Chopstick.Physics
             float dt = Time.fixedDeltaTime;
             UpdateEngineState(dt);
             UpdateGimbal(dt);
+            UpdateFins(dt);
 
             float thrust = engineRunning && fuel > 0f ? actualThrottle * config.maxThrust : 0f;
             float massFlow = thrust / (config.specificImpulse * config.standardGravity);
@@ -109,8 +134,12 @@ namespace Chopstick.Physics
             CurrentWind = wind != null ? wind.Sample(Time.time) : Vector3.zero;
             Vector3 relativeVelocity = body.linearVelocity - CurrentWind;
             AirDensity = config.seaLevelDensity * Mathf.Exp(-Altitude / config.densityScaleHeight);
+            DynamicPressure = 0.5f * AirDensity * relativeVelocity.sqrMagnitude;
             Vector3 dragForce = -0.5f * AirDensity * config.dragCoefficientArea *
                 relativeVelocity.magnitude * relativeVelocity;
+            float finLoad = Mathf.Abs(FinPitchNormalized) + Mathf.Abs(FinYawNormalized);
+            dragForce += -relativeVelocity.normalized * DynamicPressure *
+                config.finDragArea * (1f + 0.5f * finLoad);
 
             float gx = gimbalXDegrees * Mathf.Deg2Rad;
             float gz = gimbalZDegrees * Mathf.Deg2Rad;
@@ -129,11 +158,18 @@ namespace Chopstick.Physics
                 body.AddForceAtPosition(thrustWorld, enginePosition, ForceMode.Force);
             }
 
+            // Body axes: X = pitch, Y = roll (long axis), Z = yaw.
             Vector3 rcsLocal = new Vector3(
                 command.rcsPitch * config.maxRcsTorque.x,
-                command.rcsYaw * config.maxRcsTorque.y,
-                command.rcsRoll * config.maxRcsTorque.z);
+                command.rcsRoll * config.maxRcsTorque.y,
+                command.rcsYaw * config.maxRcsTorque.z);
             body.AddTorque(transform.rotation * rcsLocal, ForceMode.Force);
+
+            Vector3 finTorqueLocal = new Vector3(
+                FinPitchNormalized * config.finPitchTorquePerPressure,
+                0f,
+                FinYawNormalized * config.finYawTorquePerPressure) * DynamicPressure;
+            body.AddTorque(transform.rotation * finTorqueLocal, ForceMode.Force);
         }
 
         private void UpdateEngineState(float dt)
@@ -177,6 +213,63 @@ namespace Chopstick.Physics
             float targetZ = Mathf.Clamp(command.gimbalZ, -1f, 1f) * limit;
             gimbalXDegrees = Mathf.MoveTowards(gimbalXDegrees, targetX, step);
             gimbalZDegrees = Mathf.MoveTowards(gimbalZDegrees, targetZ, step);
+        }
+
+        private void UpdateFins(float dt)
+        {
+            float step = config.finSlewDegreesPerSecond * dt;
+            float limit = config.maxFinDegrees;
+            float targetPitch = Mathf.Clamp(command.finPitch, -1f, 1f) * limit;
+            float targetYaw = Mathf.Clamp(command.finYaw, -1f, 1f) * limit;
+            finPitchDegrees = Mathf.MoveTowards(finPitchDegrees, targetPitch, step);
+            finYawDegrees = Mathf.MoveTowards(finYawDegrees, targetYaw, step);
+            ApplyFinRotations();
+        }
+
+        private void FindFinPivots()
+        {
+            for (int index = 0; index < 4; index++)
+            {
+                string name = "Rocket_GridFin_" + index + "_Pivot";
+                foreach (Transform child in GetComponentsInChildren<Transform>(true))
+                {
+                    if (child.name == name)
+                    {
+                        finPivots[index] = child;
+                        finRestRotations[index] = child.localRotation;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void ApplyFinRotations()
+        {
+            // Fins 0/2 sit on +/-X and control pitch; fins 1/3 sit on +/-Z and
+            // control yaw. Each pair rotates about its radial hinge axis.
+            float[] angles =
+            {
+                finPitchDegrees,
+                finYawDegrees,
+                -finPitchDegrees,
+                -finYawDegrees,
+            };
+            for (int index = 0; index < 4; index++)
+            {
+                Transform pivot = finPivots[index];
+                if (pivot == null)
+                {
+                    continue;
+                }
+                Vector3 radial = new Vector3(pivot.localPosition.x, 0f, pivot.localPosition.z);
+                if (radial.sqrMagnitude < 1e-6f)
+                {
+                    radial = Vector3.right;
+                }
+                pivot.localRotation =
+                    Quaternion.AngleAxis(angles[index], radial.normalized)
+                    * finRestRotations[index];
+            }
         }
     }
 }

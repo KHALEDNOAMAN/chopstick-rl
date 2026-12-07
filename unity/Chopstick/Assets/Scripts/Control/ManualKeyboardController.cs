@@ -1,6 +1,7 @@
-// Keyboard control using the exact same six-channel interface as the RL agents.
+// Keyboard control using the exact same eight-channel interface as the RL agents.
 // W/S throttle, A/D gimbal X, Q/E gimbal Z,
-// I/K RCS pitch, J/L RCS yaw, U/O RCS roll.
+// I/K RCS pitch, J/L RCS yaw, U/O RCS roll,
+// Z/C grid-fin pitch, V/B grid-fin yaw.
 
 using UnityEngine;
 
@@ -33,6 +34,8 @@ namespace Chopstick.Control
             current.rcsPitch += Axis(KeyCode.I, KeyCode.K) * axisStepPerSecond * dt;
             current.rcsYaw += Axis(KeyCode.L, KeyCode.J) * axisStepPerSecond * dt;
             current.rcsRoll += Axis(KeyCode.O, KeyCode.U) * axisStepPerSecond * dt;
+            current.finPitch += Axis(KeyCode.C, KeyCode.Z) * axisStepPerSecond * dt;
+            current.finYaw += Axis(KeyCode.B, KeyCode.V) * axisStepPerSecond * dt;
 
             current = new RocketControl(
                 current.throttle,
@@ -40,7 +43,9 @@ namespace Chopstick.Control
                 current.gimbalZ,
                 current.rcsPitch,
                 current.rcsYaw,
-                current.rcsRoll);
+                current.rcsRoll,
+                current.finPitch,
+                current.finYaw);
         }
 
         private static float Axis(KeyCode positive, KeyCode negative)
