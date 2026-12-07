@@ -8,13 +8,20 @@ from __future__ import annotations
 
 import pytest
 from chopstick_rl.environment.chopstick_env import ChopstickEnv
-from chopstick_rl.environment.mock_unity import MockUnityBridge, MockUnityServer, free_port
+from chopstick_rl.environment.mock_unity import (
+    TARGET,
+    MockUnityBridge,
+    MockUnityServer,
+    _observation,
+    free_port,
+)
 from chopstick_rl.environment.unity_bridge import (
     BridgeConfig,
     BridgeProtocolError,
     BridgeTimeoutError,
     UnityBridge,
 )
+from chopstick_rl.utilities.reference_dynamics import RocketState
 
 
 @pytest.fixture
@@ -106,3 +113,65 @@ def test_stale_observation_version_is_rejected() -> None:
     }
     with pytest.raises(BridgeProtocolError, match="observation_version"):
         UnityBridge._validate(response)
+
+
+def test_stale_episode_and_step_indices_are_rejected() -> None:
+    """Late or duplicate packets cannot be mistaken for the current step."""
+    response = {
+        "episode_id": 1,
+        "step_index": 2,
+        "observation": [0.0] * 36,
+        "reward": 0.0,
+        "terminated": False,
+        "truncated": False,
+        "info": {"observation_version": 2},
+    }
+    with pytest.raises(BridgeProtocolError, match="stale.*episode"):
+        UnityBridge._validate(response, expected_episode_id=2)
+    with pytest.raises(BridgeProtocolError, match="step_index"):
+        UnityBridge._validate(response, expected_step_index=3)
+    response["observation"][0] = float("nan")
+    with pytest.raises(BridgeProtocolError, match="non-finite"):
+        UnityBridge._validate(response)
+
+
+def test_mock_reward_components_and_arm_state_match_the_contract() -> None:
+    """The mock mirrors cumulative reward, components and arm-angle signs."""
+    env = ChopstickEnv(
+        config={"environment": {"control_mode": "continuous"}}, use_unity=False
+    )
+    try:
+        observation, _ = env.reset(seed=5)
+        assert observation[27] == pytest.approx(1.0)
+        assert observation[28] == pytest.approx(-1.0)
+        total = 0.0
+        info = {}
+        for _ in range(3):
+            _, reward, terminated, truncated, info = env.step(
+                [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            )
+            total += reward
+            if terminated or truncated:
+                break
+        assert total == pytest.approx(info["episode_reward"], abs=1e-6)
+        component_sum = sum(
+            float(info[key])
+            for key in (
+                "reward_progress",
+                "reward_alignment",
+                "reward_orientation",
+                "reward_velocity",
+                "reward_angular",
+                "reward_fuel",
+                "reward_time",
+                "reward_terminal",
+            )
+        )
+        assert component_sum == pytest.approx(reward, abs=1e-6)
+    finally:
+        env.close()
+
+    closed = _observation(
+        RocketState(position=TARGET.copy()), arms_closed=True
+    )
+    assert closed[27:30] == pytest.approx([0.0, 0.0, 1.0])

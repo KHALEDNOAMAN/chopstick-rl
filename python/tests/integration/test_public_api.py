@@ -79,6 +79,38 @@ def test_invalid_continuous_action_shape_fails_before_stepping() -> None:
         env.close()
 
 
+def test_invalid_continuous_action_values_fail_before_stepping() -> None:
+    """Non-finite and out-of-range actions never reach the bridge."""
+    env = chopstick.make(ENV_ID, use_unity=False)
+    try:
+        env.reset(seed=1)
+        with pytest.raises(ValueError, match="non-finite"):
+            env.step([float("nan")] + [0.0] * 7)
+        with pytest.raises(ValueError, match="outside the continuous action space"):
+            env.step([1.5] + [0.0] * 7)
+        with pytest.raises(ValueError, match="outside the continuous action space"):
+            env.step([0.5, 1.5] + [0.0] * 6)
+    finally:
+        env.close()
+
+
+def test_discrete_mode_rejects_a_non_integer_action() -> None:
+    """Discrete control requires an integer index, not a float."""
+    env = chopstick.make(
+        ENV_ID,
+        use_unity=False,
+        config={"environment": {"control_mode": "discrete"}},
+    )
+    try:
+        env.reset(seed=1)
+        with pytest.raises(TypeError, match="integer"):
+            env.step(3.0)
+        with pytest.raises(ValueError, match="discrete action"):
+            env.step(DISCRETE_ACTIONS)
+    finally:
+        env.close()
+
+
 def test_reset_seed_reproduces_the_initial_observation() -> None:
     """The public seed contract is deterministic against the mock bridge."""
     env = chopstick.make(ENV_ID, use_unity=False)

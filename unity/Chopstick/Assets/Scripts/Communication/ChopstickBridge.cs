@@ -95,10 +95,21 @@ namespace Chopstick.Communication
                 return;
             }
 
+            if (!incoming.request.reset &&
+                (incoming.request.episode_id != episodeId ||
+                 incoming.request.step_index != episodeSteps))
+            {
+                Debug.LogWarning(
+                    "[Chopstick] dropped stale action for episode " +
+                    incoming.request.episode_id + " step " + incoming.request.step_index +
+                    " (expected episode " + episodeId + " step " + episodeSteps + ")");
+                return;
+            }
+
             pending = incoming;
             if (incoming.request.reset)
             {
-                DoReset(incoming.request.seed);
+                DoReset(incoming.request.episode_id, incoming.request.seed);
             }
             actions.SetAction(incoming.request.action);
         }
@@ -189,6 +200,7 @@ namespace Chopstick.Communication
                 reward_alignment = rewards.HorizontalReward,
                 reward_orientation = rewards.OrientationReward,
                 reward_velocity = rewards.VelocityReward,
+                reward_angular = rewards.AngularReward,
                 reward_fuel = rewards.FuelReward,
                 reward_time = rewards.TimeReward,
                 reward_terminal = rewards.TerminalReward,
@@ -196,11 +208,11 @@ namespace Chopstick.Communication
             };
         }
 
-        private void DoReset(int seed)
+        private void DoReset(int requestEpisodeId, int seed)
         {
             episodeSteps = 0;
             terminalApplied = false;
-            episodeId = seed;
+            episodeId = requestEpisodeId;
             UnityEngine.Random.InitState(seed);
             if (wind != null)
             {

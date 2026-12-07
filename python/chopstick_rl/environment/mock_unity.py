@@ -41,7 +41,9 @@ def _observation(
     velocity = state.velocity / 100.0
     angular = state.angular_velocity / 5.0
     relative = (state.position - TARGET) / 100.0
-    arms = [0.0, 0.0, 1.0, 1.0] if arms_closed else [1.0, 1.0, 0.0, 0.0]
+    # Matches CatchValidator.GetArmState(): the positive arm angle is +1 when
+    # open and the negative arm angle is -1 when open.
+    arms = [0.0, 0.0, 1.0, 1.0] if arms_closed else [1.0, -1.0, 0.0, 0.0]
     control = control or Control()
     density = 1.225 * float(np.exp(-max(0.0, state.position[1]) / 8500.0))
     dynamic_pressure = 0.5 * density * float(np.dot(state.velocity, state.velocity))
@@ -76,6 +78,8 @@ class MockUnityBridge:
         self.previous_distance = 0.0
         self.previous_fuel = 0.0
         self.terminal_applied = False
+        self.episode_reward = 0.0
+        self.terminal_reward = 0.0
         self.state = RocketState(position=np.array([18.0, 500.0, 0.0]))
         self._apply_reset(seed)  # brings episode_id to 0 before the first request
 
@@ -88,6 +92,8 @@ class MockUnityBridge:
         self.step_index = 0
         self.steps = 0
         self.terminal_applied = False
+        self.episode_reward = 0.0
+        self.terminal_reward = 0.0
         rng = np.random.default_rng(seed)
         self.state = RocketState(
             position=np.array([18.0, 500.0, 0.0]) + rng.normal(0, 0.1, 3)
@@ -106,11 +112,38 @@ class MockUnityBridge:
         control = Control()
         if reset:
             self._apply_reset(seed)
-        else:
-            control = Control(*[float(value) for value in action])
-            self.state = dynamics_step(self.state, control, self.physics, DT, self.steps * DT)
-            self.steps += 1
-            self.step_index += 1
+            pin = self.state.position + np.array([0.0, 66.0, 0.0])
+            return {
+                "episode_id": self.episode_id,
+                "step_index": 0,
+                "observation": _observation(self.state, False, control),
+                "reward": 0.0,
+                "terminated": False,
+                "truncated": False,
+                "info": {
+                    "observation_version": 2,
+                    "catch_success": False,
+                    "position_error": float(np.linalg.norm(pin - TARGET)),
+                    "relative_velocity": float(np.linalg.norm(self.state.velocity)),
+                    "orientation_error": 0.0,
+                    "fuel_used": 0.0,
+                    "termination_reason": "",
+                    "reward_progress": 0.0,
+                    "reward_alignment": 0.0,
+                    "reward_orientation": 0.0,
+                    "reward_velocity": 0.0,
+                    "reward_angular": 0.0,
+                    "reward_fuel": 0.0,
+                    "reward_time": 0.0,
+                    "reward_terminal": 0.0,
+                    "episode_reward": 0.0,
+                },
+            }
+
+        control = Control(*[float(value) for value in action])
+        self.state = dynamics_step(self.state, control, self.physics, DT, self.steps * DT)
+        self.steps += 1
+        self.step_index += 1
 
         pin = self.state.position + np.array([0.0, 66.0, 0.0])
         distance = float(np.linalg.norm(pin - TARGET))
@@ -132,22 +165,38 @@ class MockUnityBridge:
         )
         caught, reason = evaluate_catch(measurement, self.criteria)
 
-        progress = 10.0 * (self.previous_distance - distance) / 100.0
-        time_penalty = -0.01
         fuel_delta = max(0.0, self.previous_fuel - self.state.fuel)
-        step_reward = progress - 0.0001 * fuel_delta + time_penalty
+        progress = 10.0 * (self.previous_distance - distance) / 100.0
+        horizontal = -2.0 * float(np.linalg.norm(self.state.position[0::2] - TARGET[0::2])) / 100.0
+        orientation = -2.0 * (1.0 - float(np.cos(np.deg2rad(tilt))))
+        velocity_reward = -1.0 * float(np.linalg.norm(self.state.velocity)) / 100.0
+        angular_reward = -0.5 * float(np.linalg.norm(self.state.angular_velocity)) / 5.0
+        fuel_reward = -0.0001 * fuel_delta
+        time_penalty = -0.01
+        step_reward = (
+            progress
+            + horizontal
+            + orientation
+            + velocity_reward
+            + angular_reward
+            + fuel_reward
+            + time_penalty
+        )
         self.previous_distance = distance
         self.previous_fuel = self.state.fuel
 
         crashed = bool(self.state.position[1] < 0.0)
         terminated = caught or crashed
         truncated = self.steps >= self.max_steps
+        self.terminal_reward = 0.0
         if (terminated or truncated) and not self.terminal_applied:
-            step_reward += 1000.0 if caught else -200.0 if crashed else -50.0
+            self.terminal_reward = 1000.0 if caught else -200.0 if crashed else -50.0
+            step_reward += self.terminal_reward
             reason = "catch_validated" if caught else "crash" if crashed else "timeout"
             self.terminal_applied = True
         elif caught:
             reason = "catch_validated"
+        self.episode_reward += step_reward
 
         return {
             "episode_id": self.episode_id,
@@ -165,13 +214,14 @@ class MockUnityBridge:
                 "fuel_used": 350_000.0 - self.state.fuel,
                 "termination_reason": reason if terminated or truncated else "",
                 "reward_progress": float(progress),
-                "reward_alignment": 0.0,
-                "reward_orientation": 0.0,
-                "reward_velocity": 0.0,
-                "reward_fuel": float(-0.0001 * fuel_delta),
+                "reward_alignment": float(horizontal),
+                "reward_orientation": float(orientation),
+                "reward_velocity": float(velocity_reward),
+                "reward_angular": float(angular_reward),
+                "reward_fuel": float(fuel_reward),
                 "reward_time": float(time_penalty),
-                "reward_terminal": 0.0,
-                "episode_reward": float(step_reward),
+                "reward_terminal": float(self.terminal_reward),
+                "episode_reward": float(self.episode_reward),
             },
         }
 

@@ -168,6 +168,18 @@ python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml
 
 Add `--use-mock` for a smoke run without Unity, `--eval` for deterministic
 evaluation, `--resume` to continue from a checkpoint, and `--seed` for repeats.
+Each run writes the fully resolved config, provenance metadata, episode CSV,
+summary, TensorBoard logs and checkpoints. Build comparison tables and all four
+figures after the runs finish:
+
+```bash
+python -m chopstick_rl.evaluation.compare \
+  --runs ../experiments/results/ppo_seed1 ../experiments/results/ppo_seed2 \
+  --output-dir ../experiments/results/comparison
+```
+
+Add `--include-pid` to include the PID reference controller. No figure may show
+only the best run, and mock results are never presented as Unity results.
 
 ### Intel XPU / remote Unity
 

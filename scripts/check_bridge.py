@@ -25,12 +25,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> int:
-    """Send one reset request and report the response."""
+    """Send a reset plus live steps and report each response."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--steps", type=int, default=5)
     parser.add_argument(
         "--config",
         default=None,
@@ -52,6 +53,33 @@ def main() -> int:
     try:
         with UnityBridge(BridgeConfig(host=host, port=port, timeout_seconds=args.timeout)) as bridge:
             response = bridge.reset(seed=args.seed)
+            print(f"OK: {host}:{port} responded to reset")
+            print(
+                f"  episode_id={response['episode_id']} "
+                f"step_index={response['step_index']} "
+                f"observation_length={len(response['observation'])}"
+            )
+            version = response.get("info", {}).get("observation_version", "missing")
+            print(f"  observation_version={version}")
+            if len(response["observation"]) != 36 or version != 2:
+                print(
+                    "WARNING: Unity is running an older bridge build; "
+                    "pull and recompile the C# scripts."
+                )
+            action = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            completed = 0
+            for _ in range(int(args.steps)):
+                response = bridge.step(action)
+                completed += 1
+                print(
+                    f"  step {response['step_index']}: "
+                    f"reward={response['reward']:.6f} "
+                    f"terminated={response['terminated']} "
+                    f"truncated={response['truncated']} "
+                    f"reason={response['info'].get('termination_reason', '')!r}"
+                )
+                if response["terminated"] or response["truncated"]:
+                    break
     except BridgeTimeoutError as exc:
         print(f"FAILED: {exc}")
         print("Check: Unity is in Play Mode, Training.unity is open, and UDP 55001 is allowed.")
@@ -61,13 +89,7 @@ def main() -> int:
         print("Unity is running an older build; pull the latest C# scripts and re-enter Play Mode.")
         return 1
 
-    print(f"OK: {host}:{port} responded")
-    print(f"  episode_id={response['episode_id']} step_index={response['step_index']}")
-    print(f"  observation_length={len(response['observation'])} reward={response['reward']}")
-    version = response.get("info", {}).get("observation_version", "missing")
-    print(f"  observation_version={version}")
-    if len(response["observation"]) != 36 or version != 2:
-        print("WARNING: Unity is running an older bridge build; pull and recompile the C# scripts.")
+    print(f"OK: reset plus {completed} step request(s) completed")
     return 0
 
 

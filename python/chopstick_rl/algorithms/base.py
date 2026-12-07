@@ -11,21 +11,133 @@ import torch
 
 
 class BaseAgent(abc.ABC):
-    """Every algorithm exposes the same three operations to the trainer."""
+    """Every algorithm exposes the same three operations to the trainer.
+
+    Agents can be constructed with an observation dimension (used by the
+    training CLI) or directly with a CHOPSTICK environment
+    (``PPOAgent(env)``).  The latter enables the small beginner-facing
+    ``train()``, ``evaluate()`` and ``render()`` helpers.
+    """
 
     name = "base"
+    action_space_type = "unspecified"
 
     def __init__(
         self,
-        observation_dim: int,
+        observation_dim: int | Any,
         config: dict[str, Any] | None = None,
         device: str = "cpu",
     ) -> None:
-        self.observation_dim = int(observation_dim)
+        self.env: Any | None = None
+        if isinstance(observation_dim, (int, np.integer)):
+            self.observation_dim = int(observation_dim)
+        else:
+            self.env = observation_dim
+            shape = getattr(getattr(observation_dim, "observation_space", None), "shape", None)
+            if not shape:
+                raise TypeError(
+                    "observation_dim must be an int or an environment with "
+                    "an observation_space.shape"
+                )
+            self.observation_dim = int(np.prod(shape))
         self.config = config or {}
         self.device = torch.device(device)
         self.total_steps = 0
         self.episodes = 0
+        self.model_steps = 0
+        self.search_steps = 0
+        self.last_training_stats: list[dict[str, Any]] = []
+
+    def _resolve_env(self, env: Any | None) -> Any:
+        selected = env if env is not None else self.env
+        if selected is None:
+            raise ValueError("pass an environment or construct the agent with one")
+        self.env = selected
+        return selected
+
+    def train(
+        self,
+        env: Any | None = None,
+        *,
+        episodes: int = 100,
+        seed: int = 0,
+        explore: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Run a beginner-friendly training loop and return per-episode stats.
+
+        This is a thin helper over :meth:`run_episode`; it uses the same
+        algorithm-specific update path as the CLI.
+        """
+        selected = self._resolve_env(env)
+        stats: list[dict[str, Any]] = []
+        for episode in range(int(episodes)):
+            stats.append(
+                self.run_episode(selected, seed=seed + episode, explore=explore)
+            )
+        self.last_training_stats = stats
+        return stats
+
+    def evaluate(
+        self,
+        env: Any | None = None,
+        *,
+        episodes: int = 10,
+        seed: int = 0,
+        max_steps: int | None = None,
+        deterministic: bool = True,
+    ) -> dict[str, Any]:
+        """Run evaluation episodes without updating the agent."""
+        selected = self._resolve_env(env)
+        limit = int(max_steps or self.config.get("max_steps", 2000))
+        rows: list[dict[str, Any]] = []
+        for episode in range(int(episodes)):
+            model_start = self.model_steps
+            search_start = self.search_steps
+            observation, info = selected.reset(seed=seed + episode)
+            episode_reward = 0.0
+            steps = 0
+            for _ in range(limit):
+                observation, reward, terminated, truncated, info = selected.step(
+                    self.act(observation, deterministic=deterministic)
+                )
+                episode_reward += float(reward)
+                steps += 1
+                if terminated or truncated:
+                    break
+            rows.append(
+                {
+                    "seed": seed + episode,
+                    "episode_reward": episode_reward,
+                    "steps": steps,
+                    "model_steps": self.model_steps - model_start,
+                    "search_steps": self.search_steps - search_start,
+                    "catch_success": bool(info.get("catch_success", False)),
+                    "fuel_used": float(info.get("fuel_used", 0.0)),
+                    "position_error": float(info.get("position_error", 0.0)),
+                    "relative_velocity": float(info.get("relative_velocity", 0.0)),
+                    "termination_reason": str(info.get("termination_reason", "")),
+                }
+            )
+        return {
+            "algorithm": self.name,
+            "episodes": len(rows),
+            "mean_reward": float(np.mean([row["episode_reward"] for row in rows])),
+            "success_rate": float(np.mean([row["catch_success"] for row in rows])),
+            "mean_steps": float(np.mean([row["steps"] for row in rows])),
+            "mean_fuel_used": float(np.mean([row["fuel_used"] for row in rows])),
+            "mean_position_error": float(
+                np.mean([row["position_error"] for row in rows])
+            ),
+            "mean_relative_velocity": float(
+                np.mean([row["relative_velocity"] for row in rows])
+            ),
+            "episodes_detail": rows,
+        }
+
+    def render(self) -> None:
+        """Render the environment the agent was constructed or trained with."""
+        selected = self._resolve_env(None)
+        selected.render()
 
     @abc.abstractmethod
     def act(self, observation: np.ndarray, deterministic: bool = False) -> Any:
@@ -58,8 +170,13 @@ class BaseAgent(abc.ABC):
         )
 
     def load(self, path: str | Path) -> None:
-        """Read a checkpoint."""
+        """Read a checkpoint and reject a mismatched algorithm."""
         checkpoint = torch.load(path, map_location=self.device, weights_only=False)
+        algorithm = checkpoint.get("algorithm")
+        if algorithm not in (None, self.name):
+            raise ValueError(
+                f"checkpoint is for {algorithm!r}, but this agent is {self.name!r}"
+            )
         self.load_networks_state(checkpoint["networks"])
         self.total_steps = int(checkpoint.get("total_steps", 0))
         self.episodes = int(checkpoint.get("episodes", 0))

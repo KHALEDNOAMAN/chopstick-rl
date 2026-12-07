@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +11,7 @@ import pandas as pd
 import pytest
 import yaml
 from chopstick_rl.evaluation.baselines import PIDBaseline
+from chopstick_rl.evaluation.compare import main as compare_main
 from chopstick_rl.evaluation.metrics import summarize
 from chopstick_rl.visualization.plots import plot_reward_curves, plot_success_rates, plot_summary
 
@@ -64,8 +67,8 @@ def test_pid_baseline_act() -> None:
     assert np.all(action[1:] >= -1.0) and np.all(action[1:] <= 1.0)
 
 
-def test_training_cli_smoke(tmp_path: Path) -> None:
-    """The shared CLI runs one mock episode and writes a summary."""
+def test_training_cli_smoke_and_artifacts(tmp_path: Path) -> None:
+    """The shared CLI runs one mock episode and writes complete run artifacts."""
     from chopstick_rl.training.train import main
 
     config = yaml.safe_load((ROOT / "python" / "configs" / "ppo.yaml").read_text(encoding="utf-8"))
@@ -74,6 +77,7 @@ def test_training_cli_smoke(tmp_path: Path) -> None:
     config_path = tmp_path / "ppo_short.yaml"
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     output = tmp_path / "run"
+    log_dir = tmp_path / "tensorboard"
     assert main(
         [
             "--algorithm",
@@ -82,6 +86,12 @@ def test_training_cli_smoke(tmp_path: Path) -> None:
             str(config_path),
             "--episodes",
             "1",
+            "--max-steps",
+            "4",
+            "--checkpoint-every",
+            "1",
+            "--log-dir",
+            str(log_dir),
             "--use-mock",
             "--output-dir",
             str(output),
@@ -89,4 +99,126 @@ def test_training_cli_smoke(tmp_path: Path) -> None:
     ) == 0
     assert (output / "episodes.csv").is_file()
     assert (output / "summary.json").is_file()
+    assert (output / "config.yaml").is_file()
+    assert (output / "run_metadata.json").is_file()
     assert (output / "checkpoints" / "latest.pt").is_file()
+    assert log_dir.is_dir()
+    summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    metadata = json.loads((output / "run_metadata.json").read_text(encoding="utf-8"))
+    assert summary["mode"] == "train"
+    assert summary["real_env_steps"] > 0
+    assert summary["episodes"] == 1
+    assert summary["use_mock"] is True
+    assert len(summary["config_hash"]) == 64
+    assert metadata["config_hash"] == summary["config_hash"]
+    assert metadata["mode"] == "train"
+    assert metadata["packages"]["torch"]
+    assert "real_env_steps" in metadata
+
+
+def test_eval_mode_loads_and_does_not_update(tmp_path: Path) -> None:
+    """--eval uses a checkpoint, runs without updates, and leaves it untouched."""
+    from chopstick_rl.training.train import main
+
+    config = yaml.safe_load((ROOT / "python" / "configs" / "ppo.yaml").read_text(encoding="utf-8"))
+    config["algorithm"]["max_steps"] = 3
+    config["algorithm"]["minibatch_size"] = 2
+    config_path = tmp_path / "ppo_short.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    output = tmp_path / "run"
+    common = [
+        "--algorithm",
+        "ppo",
+        "--config",
+        str(config_path),
+        "--episodes",
+        "1",
+        "--max-steps",
+        "3",
+        "--use-mock",
+        "--output-dir",
+        str(output),
+    ]
+    assert main(common) == 0
+    checkpoint = output / "checkpoints" / "latest.pt"
+    before = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+    train_summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert main([*common, "--eval"]) == 0
+    after = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+    eval_summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert after == before
+    assert eval_summary["mode"] == "eval"
+    assert eval_summary["deterministic"] is True
+    assert eval_summary["checkpoint_total_steps"] == train_summary["agent_total_steps"]
+    assert eval_summary["real_env_steps"] > 0
+
+
+@pytest.mark.parametrize(
+    "algorithm", ["dqn", "reinforce", "grpo", "trpo", "ppo", "pets", "alphazero"]
+)
+def test_every_algorithm_runs_through_the_trainer_cli(
+    algorithm: str, tmp_path: Path
+) -> None:
+    """Every shipped YAML config works through the common CLI in mock mode."""
+    from chopstick_rl.training.train import main
+
+    output = tmp_path / algorithm
+    assert main(
+        [
+            "--algorithm",
+            algorithm,
+            "--config",
+            str(ROOT / "python" / "configs" / f"{algorithm}.yaml"),
+            "--episodes",
+            "1",
+            "--max-steps",
+            "1",
+            "--use-mock",
+            "--output-dir",
+            str(output),
+        ]
+    ) == 0
+    summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert summary["algorithm"] == algorithm
+    assert summary["real_env_steps"] > 0
+    assert (output / "checkpoints" / "latest.pt").is_file()
+
+
+def test_comparison_cli_writes_summaries_and_four_plots(tmp_path: Path) -> None:
+    """The comparison CLI aggregates runs, optionally adds PID, and plots."""
+    data = sample_episodes()
+    run_a = tmp_path / "runs" / "a"
+    run_b = tmp_path / "runs" / "b"
+    run_a.mkdir(parents=True)
+    run_b.mkdir(parents=True)
+    data[data["algorithm"] == "ppo"].to_csv(run_a / "episodes.csv", index=False)
+    data[data["algorithm"] == "dqn"].to_csv(run_b / "episodes.csv", index=False)
+    output = tmp_path / "comparison"
+    assert compare_main(
+        [
+            "--runs",
+            str(run_a),
+            str(run_b),
+            "--output-dir",
+            str(output),
+            "--include-pid",
+            "--pid-use-mock",
+            "--pid-episodes",
+            "1",
+            "--pid-max-steps",
+            "3",
+        ]
+    ) == 0
+    for name in (
+        "comparison_episodes.csv",
+        "comparison_summary.csv",
+        "comparison_summary.json",
+        "reward_vs_steps.png",
+        "success_vs_steps.png",
+        "catch_accuracy.png",
+        "algorithm_summary.png",
+    ):
+        assert (output / name).is_file(), name
+    report = json.loads((output / "comparison_summary.json").read_text(encoding="utf-8"))
+    algorithms = {row["algorithm"] for row in report["summary"]}
+    assert algorithms == {"dqn", "ppo", "pid"}

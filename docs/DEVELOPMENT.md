@@ -69,8 +69,9 @@ scene layout, change the builder and rebuild the scene.
 ## Test layers
 
 1. **Unit tests** (`python/tests/unit/`) need no Unity and no network. They cover
-   algorithms, metrics, reference dynamics, catch validation, config loading and
-   committed assets.
+   the public API, all seven algorithm CLI paths, truncation bootstrapping,
+   trainer artifacts, evaluation, comparison, metrics, reference dynamics, catch
+   validation, config loading and committed assets.
 2. **Mock integration tests** (`python/tests/integration/`) start a real UDP
    server on a free localhost port. The mock speaks the same protocol as
    `ChopstickBridge.cs`, so the socket path is real.
@@ -138,11 +139,23 @@ Do not tune a constant in a scene when it belongs in `RocketPhysicsConfig`,
 ### Run an experiment
 
 Put the manifest in `experiments/configurations/`. Write results under
-`experiments/results/<name>/`, which git ignores. Record the config, seed,
-Python version, Unity version and device in the run summary. Report real
-environment steps separately from model and search steps.
+`experiments/results/<name>/`, which git ignores. The trainer writes the fully
+resolved `config.yaml`, `run_metadata.json` (config hash, seed, versions, git
+revision, device, timing), `summary.json`, `episodes.csv`, TensorBoard logs and
+checkpoints. Use `--eval` for a non-updating evaluation; it loads the checkpoint,
+does not call any optimizer, and writes evaluation rows to `episodes.csv`.
 
-Do not present a mock run as a Unity result. Mock runs are smoke tests.
+Build comparison tables and all four figures only after the runs exist:
+
+```bash
+python -m chopstick_rl.evaluation.compare \
+  --runs ../experiments/results/ppo_seed1 ../experiments/results/ppo_seed2 \
+  --output-dir ../experiments/results/comparison
+```
+
+Add `--include-pid` to evaluate the PID reference controller on the same
+environment. Report real environment steps separately from model and search
+steps. Do not present a mock run as a Unity result. Mock runs are smoke tests.
 
 ## CI and local checks
 

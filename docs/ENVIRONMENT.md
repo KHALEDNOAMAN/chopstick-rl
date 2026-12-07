@@ -74,7 +74,9 @@ Continuous (`spaces.Box`, shape `(8,)`):
 
 Discrete algorithms use the 6561-action quantized grid defined in
 [RL_ALGORITHMS.md](RL_ALGORITHMS.md#2-action-space-differences). Unity receives
-the eight physical control values in both cases.
+the eight physical control values in both cases. Continuous actions with a
+non-finite value or a channel outside its documented range are rejected before
+a packet is sent; discrete actions must be integer indices in `[0, 6561)`.
 
 Keyboard manual control maps directly onto the same eight controls so that a human
 can test episodes and perform a catch without any RL agent. Mapping:
@@ -83,7 +85,7 @@ U/O RCS roll, Z/C grid-fin pitch, V/B grid-fin yaw.
 `ChopstickSimulation` attaches this controller by default; the bridge replaces
 it through `SetControlSource(IControlSource)`.
 
-## Reward function (design, to be implemented in Phase 5)
+## Reward function (implemented in Unity and mirrored by the mock)
 
 Let $d_t=\lVert \mathbf p_t-\mathbf p_{\text{target}}\rVert$,
 $\mathbf p_t^{xy}$ the horizontal position, $\theta_t$ the angle between the
@@ -121,8 +123,12 @@ Terminal contributions:
 - If a proximity bonus is added, it must be gated on continued descent and
   documented here before enabling.
 
-All weights are YAML-configurable and logged per run. The initial weights are
-starting points for tuning, not claims of optimality.
+All weights are configurable in `EpisodeConfig` and are recorded in every run.
+The initial weights are starting points for tuning, not claims of optimality.
+`RewardCalculator` returns the step reward plus any terminal reward; the
+individual components are reported in `info` so a test can verify that they sum
+to the scalar reward. The mock bridge mirrors the same component names and
+cumulative `info["episode_reward"]` semantics.
 
 ## Termination and truncation
 
@@ -131,7 +137,10 @@ or loss of control beyond a configurable threshold.
 `truncated=True` when `max_episode_steps` is reached.
 
 `info` includes `catch_success`, `position_error`, `relative_velocity`,
-`orientation_error`, `fuel_used`, `termination_reason`, and the reward breakdown.
+`orientation_error`, `fuel_used`, `termination_reason`, `episode_reward` and the
+reward breakdown (`reward_progress`, `reward_alignment`, `reward_orientation`,
+`reward_velocity`, `reward_angular`, `reward_fuel`, `reward_time`,
+`reward_terminal`).
 `position_error`, `relative_velocity` and `orientation_error` are reported from
 the **live state on every step**; catch-only validator results replace them on
 success. This keeps comparison metrics meaningful for failed episodes too.
@@ -163,8 +172,11 @@ presentation differs. Training does not depend on the visualization scene.
 
 Implemented: `python/tests/integration/test_unity_bridge.py` starts a local UDP
 mock server speaking the same JSON protocol as `ChopstickBridge.cs` and verifies
-reset, step, timeout handling, the Gymnasium wrapper and discrete action mapping.
-A Unity-Editor-in-the-loop run is still required before reporting real results.
+reset, step, timeout handling, stale episode/step rejection, finite observations,
+the Gymnasium wrapper, reward-component sums, arm-state signs and discrete
+action mapping. `scripts/check_bridge.py` performs a reset plus five steps
+against a live Unity editor. A Unity-Editor-in-the-loop run is still required
+before reporting real results.
 
 1. Reset returns the documented observation shape and finite values.
 2. A zero action produces the documented gravity response.

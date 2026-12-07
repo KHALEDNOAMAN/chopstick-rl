@@ -27,6 +27,7 @@ namespace Chopstick.Communication
         public float reward_alignment;
         public float reward_orientation;
         public float reward_velocity;
+        public float reward_angular;
         public float reward_fuel;
         public float reward_time;
         public float reward_terminal;

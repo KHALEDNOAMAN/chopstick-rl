@@ -81,6 +81,7 @@ class AlphaZeroAgent(BaseAgent):
     """Self-generated MCTS targets train a policy-value network."""
 
     name = "alphazero"
+    action_space_type = "discrete"
 
     def __init__(
         self,
@@ -92,11 +93,15 @@ class AlphaZeroAgent(BaseAgent):
         settings = dict(DEFAULTS)
         settings.update(self.config)
         self.config = settings
-        self.network = PolicyValueNetwork(observation_dim, settings["hidden_sizes"]).to(self.device)
+        self.network = PolicyValueNetwork(
+            self.observation_dim, settings["hidden_sizes"]
+        ).to(self.device)
         self.optimizer = torch.optim.Adam(
             self.network.parameters(), lr=float(settings["learning_rate"])
         )
-        self.dynamics = DynamicsNetwork(observation_dim, settings["hidden_sizes"]).to(self.device)
+        self.dynamics = DynamicsNetwork(
+            self.observation_dim, settings["hidden_sizes"]
+        ).to(self.device)
         self.dynamics_optimizer = torch.optim.Adam(
             self.dynamics.parameters(), lr=float(settings["learning_rate"])
         )
@@ -115,7 +120,9 @@ class AlphaZeroAgent(BaseAgent):
     def act(self, observation: np.ndarray, deterministic: bool = False) -> int:
         """Run MCTS at the root and sample from its visit distribution."""
         root_policy = self._policy(observation)
-        if len(self.transitions) < int(self.config["model_warmup_steps"]):
+        # The persisted real-step counter makes MCTS available after a
+        # checkpoint restore even though the replay buffer is not serialized.
+        if self.total_steps < int(self.config["model_warmup_steps"]):
             probabilities = root_policy
         else:
             probabilities = self._search(observation, root_policy, deterministic)
@@ -224,6 +231,8 @@ class AlphaZeroAgent(BaseAgent):
 
     def run_episode(self, env: Any, seed: int | None = None, explore: bool = True) -> dict[str, Any]:
         """Generate self-play-like data through MCTS, then train policy-value."""
+        search_start = self.search_steps
+        model_start = self.model_steps
         observation, _ = env.reset(seed=seed)
         observations: list[np.ndarray] = []
         policies: list[np.ndarray] = []
@@ -233,7 +242,7 @@ class AlphaZeroAgent(BaseAgent):
             root_policy = self._policy(observation)
             search_policy = (
                 self._search(observation, root_policy, not explore)
-                if len(self.transitions) >= int(self.config["model_warmup_steps"])
+                if self.total_steps >= int(self.config["model_warmup_steps"])
                 else root_policy
             )
             action = int(np.argmax(search_policy)) if not explore else int(
@@ -269,7 +278,8 @@ class AlphaZeroAgent(BaseAgent):
         return {
             "episode_reward": float(sum(rewards)),
             "steps": len(rewards),
-            "search_steps": self.search_steps,
+            "search_steps": self.search_steps - search_start,
+            "model_steps": self.model_steps - model_start,
             "loss": self.last_loss,
             "catch_success": bool(info.get("catch_success", False)),
             "fuel_used": float(info.get("fuel_used", 0.0)),
@@ -319,13 +329,15 @@ class AlphaZeroAgent(BaseAgent):
         targets = torch.as_tensor(
             np.stack([item.next_observation for item in batch]), dtype=torch.float32, device=self.device
         )
+        last_loss = 0.0
         for _ in range(int(self.config["model_train_epochs"])):
             predictions = self.dynamics(observations, actions)
             loss = torch.nn.functional.mse_loss(predictions, targets)
             self.dynamics_optimizer.zero_grad()
             loss.backward()
             self.dynamics_optimizer.step()
-        return float(loss.item())
+            last_loss = float(loss.item())
+        return last_loss
 
     def networks_state(self) -> dict[str, Any]:
         """Return checkpoint state."""
@@ -333,10 +345,12 @@ class AlphaZeroAgent(BaseAgent):
             "network": self.network.state_dict(),
             "dynamics": self.dynamics.state_dict(),
             "search_steps": self.search_steps,
+            "model_steps": self.model_steps,
         }
 
     def load_networks_state(self, state: dict[str, Any]) -> None:
         """Restore checkpoint state."""
         self.network.load_state_dict(state["network"])
         self.dynamics.load_state_dict(state["dynamics"])
-        self.search_steps = int(state.get("search_steps", 0))
+        self.search_steps = int(state.get("search_steps", self.search_steps))
+        self.model_steps = int(state.get("model_steps", self.model_steps))

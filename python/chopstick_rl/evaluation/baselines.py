@@ -43,6 +43,7 @@ class PIDBaseline:
 
     def run_episode(self, env: Any, seed: int | None = None, explore: bool = False) -> dict[str, Any]:
         """Run one deterministic PID episode."""
+        del explore
         observation, info = env.reset(seed=seed)
         rewards: list[float] = []
         for _ in range(int(self.config.get("max_steps", 2000))):
@@ -55,4 +56,29 @@ class PIDBaseline:
             "steps": len(rewards),
             "catch_success": bool(info.get("catch_success", False)),
             "termination_reason": str(info.get("termination_reason", "")),
+            "fuel_used": float(info.get("fuel_used", 0.0)),
+            "position_error": float(info.get("position_error", 0.0)),
+            "relative_velocity": float(info.get("relative_velocity", 0.0)),
         }
+
+    def run_episodes(
+        self,
+        env: Any,
+        *,
+        episodes: int = 5,
+        seed: int = 1000,
+    ) -> list[dict[str, Any]]:
+        """Run a seeded PID reference set for a comparison table."""
+        rows: list[dict[str, Any]] = []
+        for episode in range(int(episodes)):
+            episode_seed = int(seed) + episode
+            stats = self.run_episode(env, seed=episode_seed)
+            rows.append(
+                {
+                    "episode": episode,
+                    "algorithm": self.name,
+                    "seed": episode_seed,
+                    **stats,
+                }
+            )
+        return rows

@@ -24,9 +24,10 @@ DEFAULTS: dict[str, Any] = {
 
 
 class REINFORCEAgent(BaseAgent):
-    """Episodic policy gradient over the continuous six-channel controller."""
+    """Episodic policy gradient over the continuous eight-channel controller."""
 
     name = "reinforce"
+    action_space_type = "continuous"
 
     def __init__(
         self,
@@ -39,14 +40,20 @@ class REINFORCEAgent(BaseAgent):
         settings.update(self.config)
         self.config = settings
         self.policy = SquashedGaussianPolicy(
-            observation_dim, settings["hidden_sizes"]
+            self.observation_dim, settings["hidden_sizes"]
         ).to(self.device)
         self.optimizer = torch.optim.Adam(
             self.policy.parameters(), lr=float(settings["learning_rate"])
         )
         self.baseline: ValueNetwork | None = None
+        self.baseline_optimizer: torch.optim.Optimizer | None = None
         if settings["use_baseline"]:
-            self.baseline = ValueNetwork(observation_dim, settings["hidden_sizes"]).to(self.device)
+            self.baseline = ValueNetwork(
+                self.observation_dim, settings["hidden_sizes"]
+            ).to(self.device)
+            self.baseline_optimizer = torch.optim.Adam(
+                self.baseline.parameters(), lr=float(settings["learning_rate"])
+            )
         self.last_loss = 0.0
 
     def act(self, observation: np.ndarray, deterministic: bool = False) -> np.ndarray:
@@ -78,6 +85,8 @@ class REINFORCEAgent(BaseAgent):
         return {
             "episode_reward": float(sum(rewards)),
             "steps": len(rewards),
+            "model_steps": 0,
+            "search_steps": 0,
             "loss": self.last_loss,
             "catch_success": bool(info.get("catch_success", False)),
             "fuel_used": float(info.get("fuel_used", 0.0)),
@@ -116,10 +125,15 @@ class REINFORCEAgent(BaseAgent):
             advantages = returns
             value_loss = torch.tensor(0.0, device=self.device)
 
+        if self.baseline is not None and self.baseline_optimizer is not None:
+            self.baseline_optimizer.zero_grad()
+            value_loss.backward(retain_graph=True)
+            self.baseline_optimizer.step()
+
         log_probabilities = self.policy.log_prob(observation_tensor, action_tensor)
         policy_loss = -(log_probabilities * advantages).mean()
         entropy = self.policy.entropy(observation_tensor)
-        loss = policy_loss + value_loss - float(self.config["entropy_coefficient"]) * entropy
+        loss = policy_loss - float(self.config["entropy_coefficient"]) * entropy
 
         self.optimizer.zero_grad()
         loss.backward()

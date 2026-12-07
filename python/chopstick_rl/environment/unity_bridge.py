@@ -7,6 +7,7 @@ mlagents-envs, whose numpy pin conflicts with the PyTorch stack.
 from __future__ import annotations
 
 import json
+import math
 import socket
 from dataclasses import dataclass
 from typing import Any
@@ -56,6 +57,10 @@ class UnityBridge:
         self.step_index += 1
         return response
 
+    def _expected_step(self, *, reset: bool) -> int:
+        """Return the step index Unity must report for this request."""
+        return 0 if reset else self.step_index + 1
+
     def exchange(
         self, *, reset: bool, seed: int, action: list[float]
     ) -> dict[str, Any]:
@@ -83,22 +88,42 @@ class UnityBridge:
             response = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise BridgeProtocolError("Unity response is not valid JSON") from exc
-        self._validate(response)
+        self._validate(
+            response,
+            expected_episode_id=self.episode_id,
+            expected_step_index=self._expected_step(reset=reset),
+        )
         return response
 
     @staticmethod
-    def _validate(response: dict[str, Any]) -> None:
-        """Fail loudly on truncated or inconsistent packets."""
+    def _validate(
+        response: dict[str, Any],
+        expected_episode_id: int | None = None,
+        expected_step_index: int | None = None,
+    ) -> None:
+        """Fail loudly on truncated, stale or inconsistent packets."""
         required = ("episode_id", "step_index", "observation", "reward", "terminated", "truncated", "info")
         missing = [key for key in required if key not in response]
         if missing:
             raise BridgeProtocolError(f"Unity response missing keys: {missing}")
+        if expected_episode_id is not None and response["episode_id"] != expected_episode_id:
+            raise BridgeProtocolError(
+                f"stale Unity response for episode {response['episode_id']}; "
+                f"expected {expected_episode_id}"
+            )
+        if expected_step_index is not None and response["step_index"] != expected_step_index:
+            raise BridgeProtocolError(
+                f"Unity response step_index={response['step_index']}; "
+                f"expected {expected_step_index} (one request must equal one step)"
+            )
         observation = response["observation"]
         if not isinstance(observation, list) or len(observation) != OBSERVATION_SIZE:
             raise BridgeProtocolError(
                 f"observation must contain {OBSERVATION_SIZE} floats, got "
                 f"{len(observation) if isinstance(observation, list) else type(observation)}"
             )
+        if not all(isinstance(value, (int, float)) and math.isfinite(value) for value in observation):
+            raise BridgeProtocolError("observation contains a non-finite value")
         if not isinstance(response["info"], dict):
             raise BridgeProtocolError("info must be an object")
         version = response["info"].get("observation_version")

@@ -100,15 +100,18 @@ Protocol (implemented in Phase 5):
 - Observations are float arrays normalized by documented constants; `info` carries
   catch diagnostics and component rewards.
 - Timeouts fail loudly, never silently producing a zero reward. Responses with a
-  stale `observation_version` are rejected with an actionable error.
+  stale `observation_version`, mismatched `episode_id`/`step_index`, or a
+  non-finite observation are rejected with an actionable error. Unity drops stale
+  action packets and resets its internal episode ID from the request.
 
 If the team later chooses to use the ML-Agents C# package, it can be added to
 `Packages/manifest.json`, but the Python learning stack stays independent.
 
 ## Determinism and reproducibility
 
-- Each run records: git-less source snapshot (project version + config hash),
-  seed, Unity version, Python version, package versions, and start time.
+- Each run records: resolved config and SHA-256 config hash, git commit/branch and
+  dirty flag when available, seed, Unity/mock mode, requested and resolved device,
+  Python/package versions, start/finish times and wall-clock duration.
 - Reset seeds flow from Python into Unity's disturbance RNG; physics uses a
   fixed timestep so the same seed reproduces the same initial conditions.
 - Multiple parallel Unity workers use distinct ports; results are aggregated by
@@ -122,7 +125,7 @@ The trainer records three counters separately:
 |---|---|
 | `real_env_steps` | Actual Unity `step()` calls |
 | `model_sim_steps` | PETS imagined rollouts inside the learned dynamics model |
-| `search_sim_steps` | AlphaZero MCTS simulations (and GRPO group rollouts) |
+| `search_sim_steps` | AlphaZero MCTS simulations (GRPO group rollouts remain real steps) |
 
 Sample-efficiency plots always label which counter they use. See
 [EXPERIMENTS.md](EXPERIMENTS.md).
@@ -154,8 +157,10 @@ Implemented in Phase 6: DQN, REINFORCE, GRPO, TRPO, PPO, PETS and
 AlphaZero-inspired MCTS as separate PyTorch modules behind a common agent
 interface. Each has a smoke test using the mock environment.
 
-Implemented in Phase 7: `training/train.py`, seven YAML configs, episode CSV/
-TensorBoard logging, checkpoints, PID baseline, metrics and Matplotlib figures.
+Implemented in Phase 7: `training/train.py` with resolved config/metrics/version
+artifacts and true non-updating evaluation, seven YAML configs, episode CSV/
+TensorBoard logging, checkpoints, PID baseline, a comparison CLI, metrics and
+four Matplotlib figures.
 
 The C# project compiled cleanly in Unity 6000.3.29f1 and a live play-mode UDP
 round-trip passed on the preceding 33-float build. The grid-fin update (36-float

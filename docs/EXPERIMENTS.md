@@ -1,13 +1,15 @@
 # Experiments and comparison methodology
 
-Implemented in Phases 6-7: the CLI, configs, logging, checkpoints, PID baseline,
-metrics and plotting functions all exist and are exercised with the local mock.
-**No real Unity results exist yet and none are claimed here.** Run multi-seed
-experiments against Unity before using these plots for comparisons.
+The Phase 6-7 machinery is implemented: one training CLI, seven YAML configs,
+resolved config and run metadata, checkpoints, episode CSVs, TensorBoard logs, a
+PID baseline, comparison summaries and four Matplotlib figures. The full path is
+exercised against the local mock in the test suite. **No real Unity results exist
+yet and none are claimed here.** Run multi-seed experiments against Unity before
+using these plots for comparisons.
 
 ## Common training interface
 
-Target command-line contract (one entry point for all seven algorithms):
+One entry point handles all seven algorithms:
 
 ```bash
 python -m chopstick_rl.training.train \
@@ -17,26 +19,51 @@ python -m chopstick_rl.training.train \
   --output-dir ../../experiments/results/ppo_seed1
 ```
 
-Supported flags: `--algorithm`, `--config`, `--seed`, `--episodes`,
-`--max-steps`, `--checkpoint-every`, `--resume`, `--eval`, `--eval-deterministic`,
-`--device`, `--log-dir`. Hyperparameters live in YAML, never hardcoded in the
-algorithm modules.
+Supported flags:
+
+| Flag | Meaning |
+|---|---|
+| `--algorithm` | `dqn`, `reinforce`, `grpo`, `trpo`, `ppo`, `pets` or `alphazero` |
+| `--config` | Algorithm YAML, layered over `configs/base.yaml` |
+| `--seed` | Base seed; episode `i` uses `seed + i` |
+| `--episodes` | Override `experiment.episodes` |
+| `--max-steps` | Override the per-episode algorithm step limit (and mock truncation) |
+| `--checkpoint-every` | Override `experiment.checkpoint_every_episodes` |
+| `--output-dir` | Run artifact directory |
+| `--log-dir` | TensorBoard directory (default `<output-dir>/tensorboard`) |
+| `--device` | `cpu`, `cuda` or `xpu`; availability is checked before training |
+| `--resume` | Load `<output-dir>/checkpoints/latest.pt` |
+| `--eval` | Load the checkpoint and run a **non-updating** evaluation |
+| `--eval-deterministic` / `--no-eval-deterministic` | Deterministic evaluation actions (default true) |
+| `--use-mock` | Local reference bridge; smoke tests only |
+
+DQN and AlphaZero require `environment.control_mode: discrete`. Their shipped
+configs set it. The trainer also checks the algorithm's declared action-space
+type against the resolved environment and fails loudly on a mismatch.
+
+Hyperparameters live in YAML, never hardcoded in the algorithm modules.
 
 ## Configuration layering
 
 `configs/base.yaml` holds shared environment, physics, logging and seeding
-settings. Each algorithm config overrides only what it needs and is recorded
-with the run. A run directory must contain:
+settings. Each algorithm config overrides only what it needs. The run directory
+contains the fully resolved values together with provenance:
 
 ```
 experiments/results/<algorithm>_seed<N>/
 ├── config.yaml              # fully resolved configuration
-├── run_metadata.json        # versions, seed, hardware, start time, config hash
-├── checkpoints/
+├── run_metadata.json        # versions, seed, device, git revision, config hash, timing
+├── checkpoints/latest.pt
 ├── tensorboard/
 ├── episodes.csv
 └── summary.json
 ```
+
+`run_metadata.json` records the resolved-config SHA-256, start/finish times,
+wall-clock duration, Python/platform versions, package versions, requested and
+resolved device, Unity/mock mode, git commit/branch/dirty flag (when available),
+and separate real/model/search step totals. `summary.json` is the compact
+machine-readable result for scripts and comparison tables.
 
 ## Metrics
 
@@ -51,6 +78,10 @@ experiments/results/<algorithm>_seed<N>/
 | Catch relative velocity | `info["relative_velocity"]` | Safety |
 | Generalization score | held-out seeds/wind | Robustness |
 
+`episodes.csv` has at least `episode`, `algorithm`, `seed`, `base_seed`,
+`episode_reward`, `steps`, `catch_success`, `fuel_used`, `position_error`,
+`relative_velocity`, `model_steps` and `search_steps`.
+
 ## Sample accounting (mandatory)
 
 Three counters are logged separately and never merged:
@@ -59,32 +90,48 @@ Three counters are logged separately and never merged:
 |---|---|
 | `real_env_steps` | A command is sent to Unity and a response is received |
 | `model_sim_steps` | PETS imagined a transition inside its learned model |
-| `search_sim_steps` | AlphaZero MCTS simulated a transition; GRPO group rollouts are additionally tagged |
+| `search_sim_steps` | AlphaZero MCTS simulated a transition; GRPO group rollouts remain real steps |
 
 Sample-efficiency figures must state which counter they use. A PETS result with
 10k real steps and 10M model steps is *not* directly comparable to PPO at 10k
 real steps; both curves are plotted with real steps on the x-axis and compute
 cost shown separately.
 
-## Plots and reports
+## Comparison CLI
 
-Generated with Matplotlib/Pandas and logged to TensorBoard:
+After two or more runs exist, build the cross-algorithm artifacts:
 
-1. Reward vs. training steps (x = `real_env_steps`).
-2. Success rate vs. training steps, with confidence bands over seeds.
-3. Fuel consumption comparison at equal success level.
-4. Catch accuracy: position error and relative velocity distributions.
-5. Convergence: steps to reach a target success threshold.
-6. Generalization: performance on unseen wind/initial-altitude settings.
+```bash
+python -m chopstick_rl.evaluation.compare \
+  --runs ../experiments/results/ppo_seed1 \
+         ../experiments/results/ppo_seed2 \
+         ../experiments/results/dqn_seed1 \
+  --output-dir ../experiments/results/comparison
+```
 
-Every figure includes all random seeds and the PID baseline. No figure may show
+The comparison directory contains:
+
+- `comparison_episodes.csv` — all loaded episode rows;
+- `comparison_summary.csv` and `comparison_summary.json` — per-algorithm means,
+  standard deviations, seed counts and step totals;
+- `reward_vs_steps.png` — episode reward against cumulative real steps;
+- `success_vs_steps.png` — rolling catch-success rate;
+- `catch_accuracy.png` — position-error and relative-velocity distributions;
+- `algorithm_summary.png` — mean reward and success rate.
+
+The non-RL PID baseline is optional and is evaluated on the same environment:
+
+```bash
+python -m chopstick_rl.evaluation.compare \
+  --runs ../experiments/results/ppo_seed1 \
+  --output-dir ../experiments/results/comparison_with_pid \
+  --include-pid --pid-episodes 5 --pid-seed 1000
+```
+
+Add `--pid-use-mock` only for a local smoke test. The PID controller is a
+reference for control performance and sample cost, not an RL algorithm. Every
+figure must include all available seeds and the baseline; no figure may show
 only the best run.
-
-## Baselines
-
-- **PID controller** (non-RL): tuned on the same environment, same seed set.
-  It is a reference for control performance and sample cost, not an RL algorithm.
-- Optionally, a random-policy reference to detect a trivially solvable setup.
 
 ## Statistical protocol
 
@@ -96,10 +143,18 @@ only the best run.
 
 ## Evaluation mode
 
-`--eval` loads a checkpoint, runs deterministic actions where applicable
-(greedy DQN, zero-noise Gaussian policies, no root Dirichlet noise in MCTS),
-and writes an evaluation summary to `summary.json`. Training and evaluation
-settings are never mixed in the same metric table.
+Checkpoints store network weights and the real/model/search step counters, not
+the replay or rollout buffers. A resumed off-policy or model-based run refills
+its buffer; its warm-up gates use the restored step counter so a trained learned
+model is still used for planning.
+
+`--eval` loads `<output-dir>/checkpoints/latest.pt`, runs the configured number
+of episodes and never calls `run_episode()` or any optimizer. Greedy DQN, zero-
+noise Gaussian policies and no root Dirichlet noise in MCTS are selected by the
+deterministic flag. The checkpoint hash is unchanged, `summary.json` records
+`"mode": "eval"`, and evaluation rows are written to `episodes.csv` without
+overwriting the checkpoint. Training and evaluation settings are never mixed in
+the same metric table.
 
 ## Validity checks before publishing a comparison
 
@@ -109,3 +164,7 @@ settings are never mixed in the same metric table.
 4. Catches satisfy every `CatchValidator` condition.
 5. Step counters are consistent with the logged number of `step()` calls.
 6. All algorithms were trained on the same environment version.
+
+The Python-side checks for 1-5 run against the mock bridge in `pytest`. The
+Unity-editor round-trip in step 1 and any real Unity training results still
+require the Unity machine; see [Project status](../README.md#project-status).

@@ -32,6 +32,7 @@ class DQNAgent(BaseAgent):
     """Deep Q-Network over the documented 3^8 = 6561-action grid."""
 
     name = "dqn"
+    action_space_type = "discrete"
 
     def __init__(
         self,
@@ -44,10 +45,11 @@ class DQNAgent(BaseAgent):
         settings.update(self.config)
         self.config = settings
         self.action_count = int(settings["discrete_actions"])
-        self.observation_dim = observation_dim
 
         self.q_network = nn.Sequential(
-            self._build_mlp(observation_dim, self.action_count, settings["hidden_sizes"])
+            self._build_mlp(
+                self.observation_dim, self.action_count, settings["hidden_sizes"]
+            )
         ).to(self.device)
         self.target_network = copy.deepcopy(self.q_network)
         self.optimizer = torch.optim.Adam(
@@ -76,6 +78,7 @@ class DQNAgent(BaseAgent):
         observation, _ = env.reset(seed=seed)
         episode_reward = 0.0
         steps = 0
+        info: dict[str, Any] = {}
         for _ in range(int(self.config["max_steps"])):
             action = self.act(observation, deterministic=not explore)
             next_observation, reward, terminated, truncated, info = env.step(action)
@@ -103,6 +106,8 @@ class DQNAgent(BaseAgent):
             "episode_reward": episode_reward,
             "steps": steps,
             "epsilon": self.epsilon,
+            "model_steps": 0,
+            "search_steps": 0,
             "loss": self.last_loss,
             "catch_success": bool(info.get("catch_success", False)),
             "fuel_used": float(info.get("fuel_used", 0.0)),
@@ -125,8 +130,10 @@ class DQNAgent(BaseAgent):
         next_observations = torch.as_tensor(
             np.stack([item.next_observation for item in batch]), dtype=torch.float32, device=self.device
         )
+        # Truncation is a time limit, not a terminal MDP state, so bootstrap
+        # through it. Only true termination removes the next-state value.
         dones = torch.as_tensor(
-            [item.terminated or item.truncated for item in batch],
+            [item.terminated for item in batch],
             dtype=torch.float32,
             device=self.device,
         )

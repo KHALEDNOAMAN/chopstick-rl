@@ -106,9 +106,10 @@ Returns the Gymnasium five-tuple:
 observation, reward, terminated, truncated, info
 ```
 
-- Continuous mode accepts a `Box(8,)` float action.
+- Continuous mode accepts a `Box(8,)` float action. Non-finite values and
+  out-of-range channels raise `ValueError` before a packet is sent.
 - Discrete mode accepts an integer in `[0, 6561)` and decodes it to the same
-  eight physical controls.
+  eight physical controls; a non-integer index raises `TypeError`.
 - Invalid shapes raise `ValueError` before a packet is sent.
 - `terminated` means the catch/crash/unsafe-contact rules fired.
 - `truncated` means the episode reached its configured step limit.
@@ -167,7 +168,8 @@ Every response includes an `info` mapping. The current keys are:
 | `position_error`, `relative_velocity`, `orientation_error` | Catch/terminal diagnostics. |
 | `fuel_used` | Propellant consumed in the episode. |
 | `termination_reason` | `catch_validated`, `unsafe_tower_contact`, `crash`, `timeout`, or empty. |
-| `reward_progress`, `reward_alignment`, `reward_orientation`, `reward_velocity`, `reward_fuel`, `reward_time`, `reward_terminal`, `episode_reward` | Independent reward components. |
+| `reward_progress`, `reward_alignment`, `reward_orientation`, `reward_velocity`, `reward_angular`, `reward_fuel`, `reward_time`, `reward_terminal` | Independent reward components; they sum to the step reward. |
+| `episode_reward` | Cumulative reward for the current episode. |
 
 Algorithms must not parse Unity internals. Everything public travels through
 this mapping and the observation vector.
@@ -230,14 +232,17 @@ differ; the environment never imports an agent.
 The mock mirrors the observation/action/reward contract, not every Unity
 collision detail. Never present mock numbers as benchmark results.
 
-## Known Phase 1 limitations
+## Known limitations
 
 - No RGB frames or Python camera feed.
 - No per-episode difficulty/initial-condition options yet.
 - Observation layout is fixed; configurable observation functions are later work.
 - No `chopstick/wrappers/`, `chopstick/rewards/` or `chopstick/spaces/` modules
   yet; those are planned with the developer-experience phase.
-- Live Unity verification of the 36-float/8-action contract is still pending.
+- The 36-float/8-action contract is exercised against the mock bridge and the
+  Python tests, but the Unity grid-fin build still needs its live compile,
+  re-import and round-trip check.
+- No real Unity training results are claimed; mock runs are smoke tests only.
 
 ## Related documents
 

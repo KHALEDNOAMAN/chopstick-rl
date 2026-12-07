@@ -107,6 +107,7 @@ runtime, and the scenes contain the expected cameras and one audio listener.
 ## Not yet done
 
 - Engine plume particles, exhaust ignition animation, clouds as geometry and
-  live telemetry overlay are visualization work for Phase 7.
+  live telemetry overlay are future visualization work; they are not part of the
+  RL environment contract.
 - The catch mechanism is wired and driven at runtime, but a full manual catch
   acceptance run has not been recorded.

@@ -49,6 +49,7 @@ class PETSAgent(BaseAgent):
     """Plans through learned dynamics; imagined steps are counted separately."""
 
     name = "pets"
+    action_space_type = "continuous"
 
     def __init__(
         self,
@@ -60,9 +61,10 @@ class PETSAgent(BaseAgent):
         settings = dict(DEFAULTS)
         settings.update(self.config)
         self.config = settings
-        self.observation_dim = observation_dim
         self.models = [
-            DynamicsModel(observation_dim, ACTION_SIZE, settings["hidden_sizes"]).to(self.device)
+            DynamicsModel(
+                self.observation_dim, ACTION_SIZE, settings["hidden_sizes"]
+            ).to(self.device)
             for _ in range(int(settings["ensemble_size"]))
         ]
         self.optimizers = [
@@ -75,14 +77,25 @@ class PETSAgent(BaseAgent):
 
     def act(self, observation: np.ndarray, deterministic: bool = False) -> np.ndarray:
         """Plan with CEM over the learned model, or use a warm-up heuristic."""
-        if len(self.buffer) < int(self.config["model_warmup_steps"]):
+        # Use the persisted step counter, not the in-memory replay buffer, so a
+        # resumed or evaluated checkpoint still plans with its trained model.
+        if self.total_steps < int(self.config["model_warmup_steps"]):
             return np.array([0.5] + [0.0] * (ACTION_SIZE - 1), dtype=np.float32)
         horizon = int(self.config["horizon"])
         mean = torch.zeros(horizon, ACTION_SIZE, device=self.device)
+        mean[..., 0] = 0.5  # start CEM near hover throttle
         std = torch.full(
             (horizon, ACTION_SIZE), float(self.config["cem_initial_std"]), device=self.device
         )
         best_sequence = mean
+        if deterministic:
+            # Evaluation is deterministic: use the candidate mean and the model
+            # mean, with no CEM resampling and no imagined process noise.
+            candidate = mean.unsqueeze(0)
+            candidate[..., 0] = candidate[..., 0].clamp(0.0, 1.0)
+            candidate[..., 1:] = candidate[..., 1:].clamp(-1.0, 1.0)
+            self._score_sequences(observation, candidate, stochastic=False)
+            return candidate[0, 0].detach().cpu().numpy().astype(np.float32)
         for _ in range(int(self.config["cem_iterations"])):
             noise = torch.randn(
                 int(self.config["cem_samples"]), horizon, ACTION_SIZE, device=self.device
@@ -90,25 +103,34 @@ class PETSAgent(BaseAgent):
             sequences = mean + std * noise
             sequences[..., 0] = sequences[..., 0].clamp(0.0, 1.0)
             sequences[..., 1:] = sequences[..., 1:].clamp(-1.0, 1.0)
-            scores = self._score_sequences(observation, sequences)
+            scores = self._score_sequences(observation, sequences, stochastic=True)
             elite_count = min(int(self.config["cem_elites"]), scores.numel())
             elite_indices = torch.topk(scores, elite_count).indices
             elites = sequences[elite_indices]
             mean = elites.mean(dim=0)
-            std = elites.std(dim=0) + 1e-3
+            std = elites.std(dim=0, unbiased=False) + 1e-3
             best_sequence = elites[torch.argmax(scores[elite_indices])]
         return best_sequence[0].detach().cpu().numpy().astype(np.float32)
 
-    def _score_sequences(self, observation: np.ndarray, sequences: torch.Tensor) -> torch.Tensor:
-        """Roll out candidate action sequences through a randomly chosen model."""
+    def _score_sequences(
+        self,
+        observation: np.ndarray,
+        sequences: torch.Tensor,
+        *,
+        stochastic: bool = True,
+    ) -> torch.Tensor:
+        """Roll out candidate sequences through one ensemble member."""
         state = torch.as_tensor(observation, dtype=torch.float32, device=self.device)
         state = state.unsqueeze(0).expand(sequences.shape[0], -1)
         scores = torch.zeros(sequences.shape[0], device=self.device)
         for step in range(sequences.shape[1]):
-            model = self.models[np.random.randint(len(self.models))]
+            index = np.random.randint(len(self.models)) if stochastic else 0
+            model = self.models[index]
             with torch.no_grad():
                 mean, log_std = model(state, sequences[:, step])
-                state = state + mean + torch.exp(log_std) * torch.randn_like(mean)
+                state = state + mean
+                if stochastic:
+                    state = state + torch.exp(log_std) * torch.randn_like(mean)
             self.model_steps += int(sequences.shape[0])
             target = state[:, 14:17]
             position = state[:, 0:3]
@@ -119,6 +141,7 @@ class PETSAgent(BaseAgent):
 
     def run_episode(self, env: Any, seed: int | None = None, explore: bool = True) -> dict[str, Any]:
         """Interact with Unity, train the ensemble and replan every step."""
+        model_start = self.model_steps
         observation, _ = env.reset(seed=seed)
         episode_reward = 0.0
         steps = 0
@@ -126,10 +149,9 @@ class PETSAgent(BaseAgent):
         for _ in range(int(self.config["max_steps"])):
             action = self.act(observation, deterministic=not explore)
             if explore:
-                action = np.clip(
-                    action + np.random.normal(0, 0.05, size=ACTION_SIZE), 0, 1
-                )
-                action[1:] = np.clip(action[1:], -1, 1)
+                action = action + np.random.normal(0, 0.05, size=ACTION_SIZE)
+                action[0] = np.clip(action[0], 0.0, 1.0)
+                action[1:] = np.clip(action[1:], -1.0, 1.0)
             next_observation, reward, terminated, truncated, info = env.step(action)
             self.buffer.add(
                 Transition(
@@ -154,7 +176,8 @@ class PETSAgent(BaseAgent):
         return {
             "episode_reward": episode_reward,
             "steps": steps,
-            "model_steps": self.model_steps,
+            "model_steps": self.model_steps - model_start,
+            "search_steps": 0,
             "loss": self.last_loss,
             "catch_success": bool(info.get("catch_success", False)),
             "fuel_used": float(info.get("fuel_used", 0.0)),

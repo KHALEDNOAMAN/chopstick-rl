@@ -129,11 +129,20 @@ class ChopstickEnv(gym.Env):
     ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         """Apply one action and return the Gymnasium 5-tuple."""
         if isinstance(self.action_space, gym.spaces.Discrete):
+            if not isinstance(action, (int, np.integer)):
+                raise TypeError("discrete control requires an integer action index")
             physical = decode_discrete_action(int(action))
         else:
             physical = np.asarray(action, dtype=np.float32).reshape(-1)
             if physical.shape != (ACTION_SIZE,):
                 raise ValueError(f"action must have shape ({ACTION_SIZE},)")
+            if not np.all(np.isfinite(physical)):
+                raise ValueError("action contains a non-finite value")
+            if not self.action_space.contains(physical):
+                raise ValueError(
+                    "action is outside the continuous action space; "
+                    "throttle must be in [0, 1] and the other channels in [-1, 1]"
+                )
         response = self.bridge.step([float(value) for value in physical])
         self._validate(response)
         observation = self._observation(response)

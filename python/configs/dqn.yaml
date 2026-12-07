@@ -1,4 +1,7 @@
 # DQN — discrete 3^8 = 6561-action grid.
+environment:
+  control_mode: discrete
+
 algorithm:
   learning_rate: 0.001
   gamma: 0.99

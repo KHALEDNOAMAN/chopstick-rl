@@ -187,7 +187,7 @@ mirrors these equations with instantaneous actuation and explicit Euler. It is a
 **test reference only**; Unity remains the authoritative simulation.
 
 Manual keys: W/S throttle, A/D gimbal X, Q/E gimbal Z, I/K RCS pitch,
-J/L RCS yaw, U/O RCS roll.
+J/L RCS yaw, U/O RCS roll, Z/C grid-fin pitch, V/B grid-fin yaw.
 
 ## Validation plan (Phase 3/4)
 

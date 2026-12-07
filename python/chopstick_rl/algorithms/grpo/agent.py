@@ -28,6 +28,7 @@ class GRPOAgent(BaseAgent):
     """Group-relative advantage policy optimization from seeded trajectories."""
 
     name = "grpo"
+    action_space_type = "continuous"
 
     def __init__(
         self,
@@ -40,7 +41,7 @@ class GRPOAgent(BaseAgent):
         settings.update(self.config)
         self.config = settings
         self.policy = SquashedGaussianPolicy(
-            observation_dim, settings["hidden_sizes"]
+            self.observation_dim, settings["hidden_sizes"]
         ).to(self.device)
         self.optimizer = torch.optim.Adam(
             self.policy.parameters(), lr=float(settings["learning_rate"])
@@ -97,8 +98,17 @@ class GRPOAgent(BaseAgent):
         return {
             "episode_reward": float(np.mean([item["reward"] for item in trajectories])),
             "steps": sum(len(item["actions"]) for item in trajectories),
+            "model_steps": 0,
+            "search_steps": 0,
             "loss": self.last_loss,
             "catch_success": any(item["success"] for item in trajectories),
+            "fuel_used": float(np.mean([item["fuel_used"] for item in trajectories])),
+            "position_error": float(
+                np.mean([item["position_error"] for item in trajectories])
+            ),
+            "relative_velocity": float(
+                np.mean([item["relative_velocity"] for item in trajectories])
+            ),
         }
 
     def update(self, trajectories: list[dict[str, Any]]) -> float:

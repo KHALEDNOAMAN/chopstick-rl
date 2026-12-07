@@ -30,6 +30,7 @@ class PPOAgent(BaseAgent):
     """Standard actor-critic PPO over continuous controls."""
 
     name = "ppo"
+    action_space_type = "continuous"
 
     def __init__(
         self,
@@ -42,9 +43,11 @@ class PPOAgent(BaseAgent):
         settings.update(self.config)
         self.config = settings
         self.policy = SquashedGaussianPolicy(
-            observation_dim, settings["hidden_sizes"]
+            self.observation_dim, settings["hidden_sizes"]
         ).to(self.device)
-        self.value_network = ValueNetwork(observation_dim, settings["hidden_sizes"]).to(self.device)
+        self.value_network = ValueNetwork(
+            self.observation_dim, settings["hidden_sizes"]
+        ).to(self.device)
         self.optimizer = torch.optim.Adam(
             list(self.policy.parameters()) + list(self.value_network.parameters()),
             lr=float(settings["learning_rate"]),
@@ -64,6 +67,9 @@ class PPOAgent(BaseAgent):
         """Collect one trajectory and run multiple optimization epochs."""
         self.buffer.clear()
         observation, _ = env.reset(seed=seed)
+        terminated = False
+        truncated = False
+        info: dict[str, Any] = {}
         for _ in range(int(self.config["max_steps"])):
             action = self.act(observation, deterministic=not explore)
             tensor = torch.as_tensor(observation, dtype=torch.float32, device=self.device).unsqueeze(0)
@@ -71,22 +77,41 @@ class PPOAgent(BaseAgent):
             with torch.no_grad():
                 log_probability = float(self.policy.log_prob(tensor, action_tensor).item())
             next_observation, reward, terminated, truncated, info = env.step(action)
-            done = bool(terminated or truncated)
             self.buffer.add(
-                observation, action, log_probability, float(reward), self._last_value, done
+                observation,
+                action,
+                log_probability,
+                float(reward),
+                self._last_value,
+                bool(terminated),
             )
             observation = next_observation
             self.total_steps += 1
-            if done:
+            if terminated or truncated:
                 break
 
-        last_value = 0.0 if self.buffer.dones[-1] else self._last_value
-        self.buffer.compute_gae(last_value, float(self.config["gamma"]), float(self.config["gae_lambda"]))
-        self.update()
+        # Terminals have zero value. On truncation, bootstrap from the value of
+        # the actual final observation, not from the observation before the step.
+        last_value = 0.0
+        if truncated and not terminated and self.buffer.rewards:
+            final_tensor = torch.as_tensor(
+                observation, dtype=torch.float32, device=self.device
+            ).unsqueeze(0)
+            with torch.no_grad():
+                last_value = float(self.value_network(final_tensor).item())
+        if self.buffer.rewards:
+            self.buffer.compute_gae(
+                last_value,
+                float(self.config["gamma"]),
+                float(self.config["gae_lambda"]),
+            )
+            self.update()
         self.episodes += 1
         return {
             "episode_reward": float(sum(self.buffer.rewards)),
             "steps": len(self.buffer.rewards),
+            "model_steps": 0,
+            "search_steps": 0,
             "loss": self.last_loss,
             "catch_success": bool(info.get("catch_success", False)),
             "fuel_used": float(info.get("fuel_used", 0.0)),

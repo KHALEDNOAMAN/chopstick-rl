@@ -58,7 +58,12 @@ def plot_catch_accuracy(episodes: pd.DataFrame, output: str | Path) -> Path:
     figure, (axis_a, axis_b) = plt.subplots(1, 2, figsize=(11, 4))
     if not episodes.empty and "position_error" in episodes.columns:
         episodes.boxplot(column="position_error", by="algorithm", ax=axis_a)
+    else:
+        axis_a.text(0.5, 0.5, "no position_error column", ha="center", va="center")
+    if not episodes.empty and "relative_velocity" in episodes.columns:
         episodes.boxplot(column="relative_velocity", by="algorithm", ax=axis_b)
+    else:
+        axis_b.text(0.5, 0.5, "no relative_velocity column", ha="center", va="center")
     axis_a.set_title("Position error")
     axis_b.set_title("Relative velocity")
     axis_a.set_xlabel("")
